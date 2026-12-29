@@ -1,0 +1,25 @@
+opt_in_rules:
+  - empty_count
+  - explicit_init
+  - first_where
+  - fatal_error_message
+  - modifier_order
+  - redundant_nil_coalescing
+
+disabled_rules:
+  - identifier_name
+  - line_length
+  - type_body_length
+  - file_length
+  - function_body_length
+  - cyclomatic_complexity
+  - large_tuple
+  - nesting
+
+excluded:
+  - build
+  - scripts/generate_icon.swift
+
+force_try: warning
+force_cast: warning
+force_unwrapping: warning

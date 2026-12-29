@@ -1,0 +1,452 @@
+import AppKit
+import Combine
+import Foundation
+import ServiceManagement
+import UserNotifications
+
+private let kWebConfigURL = "https://janlhin.github.io/Endgame_Gear_Web_Configurator/"
+private let kIntervalKey = "pollIntervalSeconds"
+private let kNotifyLowKey = "notifyLowBattery"
+private let kLowThresholdKey = "lowBatteryThreshold"
+private let kLanguageKey = "appLanguage"
+
+enum StatusBannerKind {
+    case ok, warn, error, info
+}
+
+struct StatusBanner: Equatable {
+    let kind: StatusBannerKind
+    let l10nKey: String?
+    let suffix: String?
+    let rawText: String?
+
+    init(kind: StatusBannerKind, key: String, suffix: String? = nil) {
+        self.kind = kind
+        self.l10nKey = key
+        self.suffix = suffix
+        self.rawText = nil
+    }
+
+    init(kind: StatusBannerKind, rawText: String) {
+        self.kind = kind
+        self.l10nKey = nil
+        self.suffix = nil
+        self.rawText = rawText
+    }
+
+    func resolvedText(language: AppLanguage) -> String {
+        if let rawText { return rawText }
+        guard let l10nKey else { return "" }
+        let base = L10n.text(l10nKey, language: language)
+        if let suffix, !suffix.isEmpty {
+            return "\(base) \(suffix)"
+        }
+        return base
+    }
+}
+
+private let kAllowedPollIntervals: [TimeInterval] = [30, 60, 120, 300]
+
+@MainActor
+final class AppState: ObservableObject {
+    @Published var snapshot: DeviceSnapshot?
+    @Published var lastBattery: BatteryReading?
+    @Published var lastIdentity: MouseIdentity?
+    @Published var liveConfig: MouseConfig?
+    @Published var draftConfig: MouseConfig?
+    @Published var isAsleep = false
+    @Published var isDisconnected = false
+    @Published var isPermissionDenied = false
+    @Published var lastError: String?
+    @Published var isBusy = false
+    @Published var isApplying = false
+    @Published var banner: StatusBanner?
+    @Published var lastUpdated: Date?
+    @Published var launchAtLogin = false
+    @Published var lastBackupURL: URL?
+    @Published var selectedSettingsTab: Int = 0
+
+    @Published var language: AppLanguage {
+        didSet {
+            UserDefaults.standard.set(language.rawValue, forKey: kLanguageKey)
+            onStatusAppearanceChanged?()
+        }
+    }
+
+    @Published var pollInterval: TimeInterval {
+        didSet {
+            UserDefaults.standard.set(pollInterval, forKey: kIntervalKey)
+            restartTimer()
+        }
+    }
+
+    @Published var notifyLowBattery: Bool {
+        didSet {
+            UserDefaults.standard.set(notifyLowBattery, forKey: kNotifyLowKey)
+        }
+    }
+
+    @Published var lowBatteryThreshold: Int {
+        didSet {
+            UserDefaults.standard.set(lowBatteryThreshold, forKey: kLowThresholdKey)
+        }
+    }
+
+    var onStatusAppearanceChanged: (() -> Void)?
+    var onOpenSettingsRequested: (() -> Void)?
+
+    private let reader = EndgameHIDReader()
+    private let queue = DispatchQueue(label: "io.github.strikysha.eggcontrol.hid", qos: .utility)
+    private var timer: Timer?
+    private var notifiedLowForCurrentDrop = false
+    private var hasLoadedConfigOnce = false
+
+    init() {
+        let savedLang = UserDefaults.standard.string(forKey: kLanguageKey) ?? AppLanguage.system.rawValue
+        self.language = AppLanguage(rawValue: savedLang) ?? .system
+
+        let savedInterval = UserDefaults.standard.double(forKey: kIntervalKey)
+        self.pollInterval = kAllowedPollIntervals.contains(savedInterval) ? savedInterval : 120
+        if UserDefaults.standard.object(forKey: kNotifyLowKey) == nil {
+            self.notifyLowBattery = true
+        } else {
+            self.notifyLowBattery = UserDefaults.standard.bool(forKey: kNotifyLowKey)
+        }
+        let savedThreshold = UserDefaults.standard.integer(forKey: kLowThresholdKey)
+        self.lowBatteryThreshold = (10...30).contains(savedThreshold) ? savedThreshold : 20
+        self.launchAtLogin = (SMAppService.mainApp.status == .enabled)
+    }
+
+    func t(_ key: String) -> String {
+        L10n.text(key, language: language)
+    }
+
+    var hasPendingChanges: Bool {
+        guard let live = liveConfig, let draft = draftConfig else { return false }
+        return ConfigCodec.buildSensorPayload(live) != ConfigCodec.buildSensorPayload(draft)
+            || ConfigCodec.buildPowerPayload(live) != ConfigCodec.buildPowerPayload(draft)
+            || live.glass != draft.glass
+    }
+
+    var canWrite: Bool {
+        guard let id = lastIdentity, liveConfig != nil else { return false }
+        return id.verifiedWrite && lastError == nil && !isPermissionDenied && !isDisconnected && !isAsleep && !isApplying
+    }
+
+    var menuBarTitle: String {
+        if isPermissionDenied { return " !" }
+        if isDisconnected { return " —" }
+        if isAsleep {
+            if let b = lastBattery { return " \(b.percent)%" }
+            return " zzz"
+        }
+        if let b = lastBattery {
+            return b.isCharging ? " \(b.percent)% ⚡" : " \(b.percent)%"
+        }
+        if lastError != nil { return " ?" }
+        return " —"
+    }
+
+    var menuBarSymbol: String {
+        if isPermissionDenied { return "exclamationmark.triangle" }
+        if let b = lastBattery, b.isCharging, !isDisconnected, !isAsleep {
+            return "computermouse.fill"
+        }
+        return "computermouse"
+    }
+
+    var menuBarTooltip: String {
+        let name = lastIdentity?.name ?? "Endgame Gear 4K"
+        if isPermissionDenied { return "\(name): \(t("perm.title"))" }
+        if isDisconnected { return "\(name): \(t("status.disconnected"))" }
+        if isAsleep {
+            if let b = lastBattery { return "\(name): \(t("status.asleep")) (\(b.percent)%)" }
+            return "\(name): \(t("status.asleep"))"
+        }
+        if let b = lastBattery {
+            let wired = (lastIdentity?.isWired == true) || b.isCharging
+            let mode = wired ? t("status.wired") : t("status.wireless")
+            let volt = b.voltageString(language: language).map { ", \($0)" } ?? ""
+            return "\(name): \(b.percent)%\(volt) (\(mode))"
+        }
+        return "EggControl"
+    }
+
+    func start() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        refresh(includeConfig: true)
+        restartTimer()
+    }
+
+    private func restartTimer() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: pollInterval, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.refresh(includeConfig: false)
+            }
+        }
+    }
+
+    func refresh(includeConfig: Bool) {
+        guard !isBusy && !isApplying else { return }
+        let wantConfig = includeConfig || !hasLoadedConfigOnce
+        isBusy = true
+        let readerRef = reader
+        queue.async { [weak self] in
+            let outcome = readerRef.readSnapshot(includeConfig: wantConfig)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isBusy = false
+                self.handlePollOutcome(outcome, requestedConfig: wantConfig)
+            }
+        }
+    }
+
+    private func handlePollOutcome(_ outcome: PollOutcome, requestedConfig: Bool) {
+        isPermissionDenied = false
+        isDisconnected = false
+        isAsleep = false
+        lastError = nil
+
+        switch outcome {
+        case .snapshot(let snap):
+            let identityChanged = (lastIdentity?.mousePID != snap.identity.mousePID)
+                || (lastIdentity?.usbPID != snap.identity.usbPID)
+            if identityChanged {
+                draftConfig = nil
+                liveConfig = nil
+                hasLoadedConfigOnce = false
+                lastBattery = nil
+            }
+            snapshot = snap
+            lastIdentity = snap.identity
+            lastUpdated = snap.timestamp
+            if let b = snap.battery {
+                lastBattery = b
+                maybeNotifyLowBattery(b, isWired: snap.identity.isWired)
+            } else if identityChanged {
+                lastBattery = nil
+            }
+            if let cfg = snap.config {
+                let hadPending = hasPendingChanges
+                liveConfig = cfg
+                if identityChanged || !hadPending || draftConfig == nil {
+                    draftConfig = cfg
+                }
+                hasLoadedConfigOnce = true
+                if banner?.l10nKey == "banner.config_retry" {
+                    banner = nil
+                }
+            } else if requestedConfig && liveConfig == nil {
+                banner = StatusBanner(kind: .warn, key: "banner.config_retry")
+            }
+        case .asleep(let id, let bat):
+            isAsleep = true
+            if let id {
+                if lastIdentity?.mousePID != id.mousePID || lastIdentity?.usbPID != id.usbPID {
+                    lastBattery = nil
+                    draftConfig = nil
+                    liveConfig = nil
+                    hasLoadedConfigOnce = false
+                }
+                lastIdentity = id
+            }
+            if let bat { lastBattery = bat }
+        case .permissionDenied:
+            isPermissionDenied = true
+            banner = StatusBanner(kind: .error, key: "perm.banner")
+        case .disconnected:
+            isDisconnected = true
+            lastBattery = nil
+            liveConfig = nil
+            draftConfig = nil
+            hasLoadedConfigOnce = false
+        case .error(let msg):
+            lastError = msg
+            banner = StatusBanner(kind: .error, rawText: msg)
+        }
+        onStatusAppearanceChanged?()
+    }
+
+    func applyDraft() {
+        guard let live = liveConfig, let draft = draftConfig else { return }
+        apply(baseline: live, desired: draft)
+    }
+
+    func quickApply(_ mutate: (inout MouseConfig) -> Void) {
+        guard let live = liveConfig else { return }
+        // Never silently flush unsaved Settings-window edits from a popover click.
+        if hasPendingChanges {
+            banner = StatusBanner(kind: .warn, key: "banner.pending_settings")
+            return
+        }
+        var updated = live
+        mutate(&updated)
+        updated.sanitizeForGen()
+        apply(baseline: live, desired: updated)
+    }
+
+    func resetDraft() {
+        draftConfig = liveConfig
+        banner = nil
+    }
+
+    private func apply(baseline: MouseConfig, desired: MouseConfig) {
+        guard !isApplying && !isBusy else { return }
+        isApplying = true
+        banner = StatusBanner(kind: .info, key: "banner.saving")
+        let readerRef = reader
+        queue.async { [weak self] in
+            let outcome = readerRef.applyConfig(baseline: baseline, desired: desired)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isApplying = false
+                self.handleApplyOutcome(outcome)
+            }
+        }
+    }
+
+    private func handleApplyOutcome(_ outcome: ApplyOutcome) {
+        if let url = outcome.backupURL {
+            lastBackupURL = url
+        }
+        if let err = outcome.error {
+            banner = StatusBanner(kind: .error, key: err.l10nKey)
+            onStatusAppearanceChanged?()
+            return
+        }
+        if !outcome.wroteSensor && !outcome.wrotePower {
+            banner = StatusBanner(kind: .info, key: "banner.no_changes")
+            return
+        }
+        if let snap = outcome.snapshot {
+            snapshot = snap
+            lastIdentity = snap.identity
+            lastUpdated = snap.timestamp
+            if let b = snap.battery {
+                lastBattery = b
+            }
+            if let cfg = snap.config {
+                liveConfig = cfg
+                draftConfig = cfg
+                hasLoadedConfigOnce = true
+            }
+        }
+        if outcome.mismatches.isEmpty {
+            let parts = [outcome.wrotePower ? "0x15" : nil, outcome.wroteSensor ? "0x14" : nil]
+                .compactMap { $0 }
+                .joined(separator: "+")
+            banner = StatusBanner(kind: .ok, key: "banner.saved_ok", suffix: "(\(parts))")
+        } else {
+            banner = StatusBanner(kind: .warn, key: "banner.mismatch", suffix: outcome.mismatches.joined(separator: ", "))
+        }
+        onStatusAppearanceChanged?()
+    }
+
+    private func maybeNotifyLowBattery(_ reading: BatteryReading, isWired: Bool) {
+        if isWired || reading.isCharging || reading.percent > lowBatteryThreshold + 5 {
+            notifiedLowForCurrentDrop = false
+            return
+        }
+        guard notifyLowBattery, !notifiedLowForCurrentDrop, reading.percent <= lowBatteryThreshold else { return }
+        notifiedLowForCurrentDrop = true
+
+        let content = UNMutableNotificationContent()
+        content.title = "\(lastIdentity?.name ?? "Endgame Gear 4K") — \(t("notify.title"))"
+        content.body = "\(t("notify.body")) \(reading.percent)%"
+        content.sound = .default
+        let req = UNNotificationRequest(identifier: "eggcontrol-low-battery", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(req)
+    }
+
+    func toggleLaunchAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            banner = StatusBanner(kind: .error, rawText: error.localizedDescription)
+        }
+        launchAtLogin = (SMAppService.mainApp.status == .enabled)
+    }
+
+    func requestAccess() {
+        _ = EndgameHIDReader.requestListenEventPermission()
+        openInputMonitoring()
+    }
+
+    func openInputMonitoring() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func openWebConfigurator() {
+        if let url = URL(string: kWebConfigURL) {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func openBackupsFolder() {
+        let dir = EndgameHIDReader.backupsDirectory
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(dir)
+    }
+
+    func exportBackupNow() {
+        guard let snap = snapshot, let cfg = liveConfig, let rawHex = snap.rawBlobHex else {
+            banner = StatusBanner(kind: .warn, key: "banner.load_first")
+            return
+        }
+        let tokens = rawHex.split(separator: " ")
+        let bytes = tokens.compactMap { UInt8($0, radix: 16) }
+        guard bytes.count == EndgameGearModel.blobSize else {
+            banner = StatusBanner(kind: .error, key: "banner.bad_dump")
+            return
+        }
+        if let url = reader.saveBackup(blob: bytes, config: cfg, identity: snap.identity) {
+            lastBackupURL = url
+            banner = StatusBanner(kind: .ok, key: "banner.backup_saved", suffix: url.lastPathComponent)
+        } else {
+            banner = StatusBanner(kind: .error, key: "banner.backup_failed")
+        }
+    }
+
+    func copyDiagnostics() {
+        var lines = [
+            "EggControl 2.1.0 diagnostics",
+            "inputMonitoringGranted=\(EndgameHIDReader.hasListenEventPermission())",
+            "isDisconnected=\(isDisconnected) isAsleep=\(isAsleep) isPermissionDenied=\(isPermissionDenied)",
+        ]
+        if let id = lastIdentity {
+            lines.append(String(format: "model=%@ usbPID=0x%04X mousePID=0x%04X gen=%d wired=%@ verifiedWrite=%@ mouseFW=%@ dongleFW=%@",
+                                id.name, id.usbPID, id.mousePID, id.gen,
+                                id.isWired ? "yes" : "no",
+                                id.verifiedWrite ? "yes" : "no",
+                                id.mouseFW ?? "nil", id.dongleFW ?? "nil"))
+        }
+        if let b = lastBattery {
+            lines.append("battery=\(b.percent)% voltage_mV=\(b.voltageMillivolts.map(String.init) ?? "nil") charging=\(b.isCharging)")
+            lines.append("batteryRawHex=\(b.rawHex)")
+        }
+        if let cfg = liveConfig {
+            lines.append("polling=\(cfg.polling.englishLabel) active=\(cfg.activeStage + 1)/\(cfg.levels) cpi=\(cfg.activeCPI.displayText) lod=\(String(format: "%.1f", cfg.lodMM))mm glass=\(cfg.glass) motionSync=\(cfg.motionSync) powerSaving=\(cfg.powerSaving.summary(language: .en)) deepSleep=\(cfg.deepSleep.summary(language: .en))")
+        }
+        if let err = lastError {
+            lines.append("lastError=\(err)")
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
+        banner = StatusBanner(kind: .ok, key: "banner.diag_copied")
+    }
+
+    func openSettings() {
+        onOpenSettingsRequested?()
+    }
+
+    func quit() {
+        NSApp.terminate(nil)
+    }
+}

@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install lint tools
+        run: brew install actionlint swiftlint
+
+      - name: Lint shell scripts
+        run: shellcheck build.sh
+
+      - name: Lint GitHub Actions workflows
+        run: actionlint
+
+      - name: Lint Swift sources
+        run: swiftlint lint --strict
+
+      - name: Build universal binary (arm64 + x86_64) and run self-tests
+        run: ARCH=universal ./build.sh
+
+      - name: Verify x86_64 slice if Rosetta is available
+        run: |
+          if /usr/bin/pgrep -q oahd; then
+            arch -x86_64 build/EggControl.app/Contents/MacOS/EggControl --self-test
+          else
+            echo "Rosetta not installed; skipping x86_64 runtime check"
+          fi

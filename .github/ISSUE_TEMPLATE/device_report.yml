@@ -1,0 +1,33 @@
+name: Hardware compatibility report
+description: Report test results for an Endgame Gear 4K mouse
+labels: [hardware]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Mouse model
+      placeholder: "e.g. OP1w 4k v2 / XM2w 4k v1"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Read + Write verified
+        - Read-only verified
+        - Partial / wrong values
+        - Not detected
+    validations:
+      required: true
+  - type: textarea
+    id: probe
+    attributes:
+      label: Output of `EggControl --probe`
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes (firmware versions, wired vs wireless)

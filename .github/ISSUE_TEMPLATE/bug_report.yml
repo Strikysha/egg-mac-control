@@ -1,0 +1,30 @@
+name: Bug report
+description: Report a bug in EggControl
+labels: [bug]
+body:
+  - type: input
+    id: mouse
+    attributes:
+      label: Mouse model and connection mode
+      placeholder: "e.g. XM2w 4k v2 (HS Dongle 0x1970) or wired (0x1982)"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and chip
+      placeholder: "e.g. macOS 15.3 (Apple M3)"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics output
+      description: Paste output of "Copy Diagnostics" or `EggControl --probe`
+      render: text

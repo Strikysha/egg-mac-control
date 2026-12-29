@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify tag matches Info.plist version
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          PLIST_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)"
+          if [[ "${TAG_VER}" != "${PLIST_VER}" ]]; then
+            echo "Tag version (${TAG_VER}) does not match Info.plist (${PLIST_VER})"
+            exit 1
+          fi
+
+      - name: Build universal app and run self-tests
+        run: ARCH=universal RELEASE_SIGN=1 ./build.sh
+
+      - name: Package zip and SHA256
+        run: |
+          ARCHIVE="EggControl-${GITHUB_REF_NAME}-universal.zip"
+          ditto -c -k --keepParent build/EggControl.app "${ARCHIVE}"
+          shasum -a 256 "${ARCHIVE}" > "${ARCHIVE}.sha256"
+          echo "ARCHIVE=${ARCHIVE}" >> "${GITHUB_ENV}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-package
+          path: |
+            ${{ env.ARCHIVE }}
+            ${{ env.ARCHIVE }}.sha256
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-package
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            "EggControl-${GITHUB_REF_NAME}-universal.zip" \
+            "EggControl-${GITHUB_REF_NAME}-universal.zip.sha256" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --generate-notes \
+            --title "EggControl ${GITHUB_REF_NAME}"

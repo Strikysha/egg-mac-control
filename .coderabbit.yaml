@@ -1,0 +1,29 @@
+language: en-US
+early_access: false
+reviews:
+  profile: assertive
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  path_instructions:
+    - path: "Sources/EggProtocol.swift"
+      instructions: |
+        Enforce strict HID byte-offset safety for Endgame Gear 4K wireless mice (VID 0x3367).
+        Verify that unverified models remain read-only, unknown fields (unk7, angleTuneRaw) stay
+        pass-through, report lengths match the descriptor (0xA1=64B, 0xA0=1041B), and gen1 vs gen2
+        CPI/power payload differences are preserved.
+    - path: "Sources/HIDReader.swift"
+      instructions: |
+        Verify only UsagePage 0xFF01 / Usage 0x0002 is opened (never pointer interface 0x01/0x02).
+        Verify every write performs identity check, fresh 0x12 read, automatic JSON backup, diff-only
+        write, and read-back verification. Reject any firmware/bootloader or 0x16/0x13 writes.
+    - path: "Sources/L10n.swift"
+      instructions: |
+        Verify key parity across all supported languages and accurate technical terminology.
+  auto_review:
+    enabled: true
+    drafts: false
+chat:
+  auto_reply: true
