@@ -184,7 +184,7 @@ enum L10n {
         "err.backup_failed": "Could not create pre-write backup — write aborted",
         "banner.pending_settings": "Save or revert unsaved Settings changes first",
         "err.open_failed": "Could not open device",
-        "err.no_response": "No response from device",
+        "err.no_response": "No response from device"
     ]
 
     static let russian: [String: String] = [
@@ -329,7 +329,7 @@ enum L10n {
         "err.backup_failed": "Не удалось создать бэкап — запись отменена",
         "banner.pending_settings": "Сначала сохраните или сбросьте изменения в окне настроек",
         "err.open_failed": "Не удалось открыть устройство",
-        "err.no_response": "Нет ответа от устройства",
+        "err.no_response": "Нет ответа от устройства"
     ]
 
     static let german: [String: String] = [
@@ -462,7 +462,7 @@ enum L10n {
         "err.backup_failed": "Backup fehlgeschlagen — Schreiben abgebrochen",
         "banner.pending_settings": "Ungespeicherte Einstellungen zuerst speichern oder verwerfen",
         "err.open_failed": "Gerät konnte nicht geöffnet werden",
-        "err.no_response": "Keine Antwort vom Gerät",
+        "err.no_response": "Keine Antwort vom Gerät"
     ]
 
     static let spanish: [String: String] = [
@@ -595,7 +595,7 @@ enum L10n {
         "err.backup_failed": "Error al crear copia — escritura cancelada",
         "banner.pending_settings": "Guarda o revierte primero los cambios en Ajustes",
         "err.open_failed": "No se pudo abrir el dispositivo",
-        "err.no_response": "Sin respuesta del dispositivo",
+        "err.no_response": "Sin respuesta del dispositivo"
     ]
 
     static let french: [String: String] = [
@@ -728,7 +728,7 @@ enum L10n {
         "err.backup_failed": "Sauvegarde impossible — écriture annulée",
         "banner.pending_settings": "Enregistrez ou annulez d’abord vos modifications",
         "err.open_failed": "Ouverture impossible",
-        "err.no_response": "Aucune réponse",
+        "err.no_response": "Aucune réponse"
     ]
 
     static let japanese: [String: String] = [
@@ -861,7 +861,7 @@ enum L10n {
         "err.backup_failed": "バックアップ作成に失敗したため書き込みを中止しました",
         "banner.pending_settings": "先に設定画面の未保存変更を保存または元に戻してください",
         "err.open_failed": "デバイスを開けませんでした",
-        "err.no_response": "応答がありません",
+        "err.no_response": "応答がありません"
     ]
 
     static let chineseSimplified: [String: String] = [
@@ -994,7 +994,7 @@ enum L10n {
         "err.backup_failed": "备份失败，已中止写入",
         "banner.pending_settings": "请先保存或还原设置窗口中的未保存更改",
         "err.open_failed": "无法打开设备",
-        "err.no_response": "设备无响应",
+        "err.no_response": "设备无响应"
     ]
 
     static let allTables: [AppLanguage: [String: String]] = [
@@ -1004,7 +1004,7 @@ enum L10n {
         .es: spanish,
         .fr: french,
         .ja: japanese,
-        .zhHans: chineseSimplified,
+        .zhHans: chineseSimplified
     ]
 
     static func text(_ key: String, language: AppLanguage) -> String {

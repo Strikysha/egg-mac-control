@@ -34,7 +34,7 @@ enum EndgameGearModel {
 
     static let wirelessPIDs: [Int: String] = [
         0x1970: "HS Dongle",
-        0x1969: "Dongle (0x1969)",
+        0x1969: "Dongle (0x1969)"
     ]
 
     /// Known 4K wireless family PIDs: (display name, generation, verifiedWrite)
@@ -46,7 +46,7 @@ enum EndgameGearModel {
         0x1968: ("XM2w 4k", 1, true),
         0x1967: ("XM2w 4k (0x1967)", 1, false),
         0x1972: ("OP1w 4k", 1, true),
-        0x1971: ("OP1w 4k (0x1971)", 1, false),
+        0x1971: ("OP1w 4k (0x1971)", 1, false)
     ]
 
     static var supportedUSBPIDs: [Int] {
@@ -202,9 +202,8 @@ struct SleepTimer: Equatable, Codable {
 
     var encodedByte: UInt8 {
         if let rawByte {
-            let rawEnabled = (rawByte & 0x80) == 0
-            let rawMinutes = Int(rawByte & 0x7F)
-            if rawEnabled == enabled && (rawMinutes == minutes || (!enabled && rawMinutes == 0)) {
+            let decoded = Self.decode(rawByte)
+            if decoded.enabled == enabled && decoded.minutes == minutes {
                 return rawByte
             }
         }
@@ -229,7 +228,7 @@ struct MouseConfig: Equatable, Codable {
     var gen: Int
     var unk7: UInt8
     var angleTuneRaw: UInt8
-    var rawFlags: UInt8 = 0
+    var rawFlags: UInt8?
     var ledLiftoff: Bool
     var lodMM: Double
     var angleSnap: Bool
@@ -288,7 +287,7 @@ struct MouseConfig: Equatable, Codable {
 
     var flagsByte: UInt8 {
         // Preserve any unknown/reserved bits from rawFlags; only update known bits for this gen.
-        var f = rawFlags
+        var f = rawFlags ?? 0
         let knownMask: UInt8 = (gen == 2) ? (0x01 | 0x20 | 0x40) : (0x01 | 0x10)
         f &= ~knownMask
         if slamclick { f |= 0x01 }
@@ -558,10 +557,8 @@ enum ConfigCodec {
             if expected.powerSaving.encodedByte != actual.powerSaving.encodedByte { mismatches.append("Power Saving") }
             if expected.deepSleep.encodedByte != actual.deepSleep.encodedByte { mismatches.append("Deep Sleep") }
             if expected.gen == 2 && expected.glass != actual.glass { mismatches.append("Glass Mode") }
-            for i in 0..<5 {
-                if expected.buttons[i].filter != actual.buttons[i].filter {
-                    mismatches.append("Filter \(i + 1)")
-                }
+            for i in 0..<5 where expected.buttons[i].filter != actual.buttons[i].filter {
+                mismatches.append("Filter \(i + 1)")
             }
         }
         return mismatches
@@ -615,4 +612,23 @@ struct ApplyOutcome {
     let backupURL: URL?
     let mismatches: [String]
     let error: ApplyError?
+    let rollbackFailed: Bool
+
+    init(
+        snapshot: DeviceSnapshot?,
+        wroteSensor: Bool,
+        wrotePower: Bool,
+        backupURL: URL?,
+        mismatches: [String],
+        error: ApplyError?,
+        rollbackFailed: Bool = false
+    ) {
+        self.snapshot = snapshot
+        self.wroteSensor = wroteSensor
+        self.wrotePower = wrotePower
+        self.backupURL = backupURL
+        self.mismatches = mismatches
+        self.error = error
+        self.rollbackFailed = rollbackFailed
+    }
 }

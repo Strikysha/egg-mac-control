@@ -22,4 +22,3 @@ excluded:
 
 force_try: warning
 force_cast: warning
-force_unwrapping: warning

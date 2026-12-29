@@ -7,26 +7,16 @@ let outputPath = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "A
 let size = 1024
 let rect = CGRect(x: 0, y: 0, width: size, height: size)
 
-guard let rep = NSBitmapImageRep(
-    bitmapDataPlanes: nil,
-    pixelsWide: size,
-    pixelsHigh: size,
-    bitsPerSample: 8,
-    samplesPerPixel: 4,
-    hasAlpha: true,
-    isPlanar: false,
-    colorSpaceName: .deviceRGB,
+let space = CGColorSpace(name: CGColorSpace.sRGB)!
+let ctx = CGContext(
+    data: nil,
+    width: size,
+    height: size,
+    bitsPerComponent: 8,
     bytesPerRow: 0,
-    bitsPerPixel: 0
-) else {
-    fputs("Failed to create bitmap\n", stderr)
-    exit(1)
-}
-
-NSGraphicsContext.saveGraphicsState()
-let nsCtx = NSGraphicsContext(bitmapImageRep: rep)!
-NSGraphicsContext.current = nsCtx
-let ctx = nsCtx.cgContext
+    space: space,
+    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+)!
 
 // Outer macOS squircle background
 let bgRect = rect.insetBy(dx: 72, dy: 72)
@@ -39,7 +29,6 @@ let colors = [
     CGColor(red: 0.08, green: 0.11, blue: 0.17, alpha: 1.0),
     CGColor(red: 0.04, green: 0.06, blue: 0.10, alpha: 1.0),
 ] as CFArray
-let space = CGColorSpaceCreateDeviceRGB()
 let gradient = CGGradient(colorsSpace: space, colors: colors, locations: [0.0, 1.0])!
 ctx.drawLinearGradient(
     gradient,
@@ -111,8 +100,11 @@ ctx.addEllipse(in: dotRect)
 ctx.setFillColor(CGColor(red: 0.18, green: 0.56, blue: 0.98, alpha: 1.0))
 ctx.fillPath()
 
-NSGraphicsContext.restoreGraphicsState()
-
+guard let cgImage = ctx.makeImage() else {
+    fputs("Failed to create CGImage\n", stderr)
+    exit(1)
+}
+let rep = NSBitmapImageRep(cgImage: cgImage)
 guard let png = rep.representation(using: .png, properties: [:]) else {
     fputs("Failed to encode PNG\n", stderr)
     exit(1)

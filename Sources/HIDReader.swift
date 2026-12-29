@@ -3,7 +3,7 @@ import IOKit
 import IOKit.hid
 
 final class EndgameHIDReader: @unchecked Sendable {
-    private let lock = NSLock()
+    private let lock = NSRecursiveLock()
     private static let probeWait: TimeInterval = 0.25
     private static let infoWait: TimeInterval = 0.16
     private static let batteryWait: TimeInterval = 0.30
@@ -30,7 +30,7 @@ final class EndgameHIDReader: @unchecked Sendable {
         let matches: [[String: Any]] = EndgameGearModel.supportedUSBPIDs.map { pid in
             [
                 kIOHIDVendorIDKey as String: EndgameGearModel.vendorID,
-                kIOHIDProductIDKey as String: pid,
+                kIOHIDProductIDKey as String: pid
             ]
         }
         IOHIDManagerSetDeviceMatchingMultiple(manager, matches as CFArray)
@@ -243,10 +243,12 @@ final class EndgameHIDReader: @unchecked Sendable {
                 return ApplyOutcome(snapshot: nil, wroteSensor: false, wrotePower: false, backupURL: nil, mismatches: [], error: .preReadFailed)
             }
 
-            // Preserve pass-through fields and unknown flag bits from the freshest blob.
+            // Preserve pass-through fields and unknown flag/timer bits from the freshest blob.
             desired.unk7 = preConfig.unk7
             desired.angleTuneRaw = preConfig.angleTuneRaw
             desired.rawFlags = preConfig.rawFlags
+            desired.powerSaving.rawByte = (desired.powerSaving.enabled == preConfig.powerSaving.enabled && desired.powerSaving.minutes == preConfig.powerSaving.minutes) ? preConfig.powerSaving.rawByte : nil
+            desired.deepSleep.rawByte = (desired.deepSleep.enabled == preConfig.deepSleep.enabled && desired.deepSleep.minutes == preConfig.deepSleep.minutes) ? preConfig.deepSleep.rawByte : nil
             desired.gen = preConfig.gen
             desired.sanitizeForGen()
 
@@ -289,11 +291,14 @@ final class EndgameHIDReader: @unchecked Sendable {
                 let status = transactWrite(device, cmd: EndgameGearModel.cmdWriteSensor, payload: payload, lenByte: UInt8(payload.count), debugLog: debugLog)
                 if status != .ok {
                     // Best-effort rollback of power block if we already wrote it.
+                    var rollbackFailed = false
                     if wrotePower {
-                        _ = transactWrite(device, cmd: EndgameGearModel.cmdWritePower, payload: prePower, lenByte: 0x0A, debugLog: debugLog)
+                        let rbStatus = transactWrite(device, cmd: EndgameGearModel.cmdWritePower, payload: prePower, lenByte: 0x0A, debugLog: debugLog)
+                        rollbackFailed = (rbStatus != .ok)
+                        debugLog?("rollback 0x15 status=\(rbStatus)")
                     }
                     let err: ApplyError = (status == .asleep) ? .mouseAsleep : .writeSensorFailed
-                    return ApplyOutcome(snapshot: nil, wroteSensor: wroteSensor, wrotePower: wrotePower, backupURL: backupURL, mismatches: [], error: err)
+                    return ApplyOutcome(snapshot: nil, wroteSensor: wroteSensor, wrotePower: wrotePower, backupURL: backupURL, mismatches: [], error: err, rollbackFailed: rollbackFailed)
                 }
                 wroteSensor = true
             }

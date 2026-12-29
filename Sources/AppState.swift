@@ -240,6 +240,9 @@ final class AppState: ObservableObject {
             } else if requestedConfig && liveConfig == nil {
                 banner = StatusBanner(kind: .warn, key: "banner.config_retry")
             }
+            if banner?.l10nKey == "perm.banner" || (banner?.kind == .error && banner?.rawText != nil) {
+                banner = nil
+            }
         case .asleep(let id, let bat):
             isAsleep = true
             if let id {
@@ -288,7 +291,9 @@ final class AppState: ObservableObject {
 
     func resetDraft() {
         draftConfig = liveConfig
-        banner = nil
+        if banner?.l10nKey == "banner.pending_settings" {
+            banner = nil
+        }
     }
 
     private func apply(baseline: MouseConfig, desired: MouseConfig) {
@@ -311,7 +316,8 @@ final class AppState: ObservableObject {
             lastBackupURL = url
         }
         if let err = outcome.error {
-            banner = StatusBanner(kind: .error, key: err.l10nKey)
+            let suffix = outcome.rollbackFailed ? (outcome.backupURL.map { "(\($0.lastPathComponent))" } ?? "(rollback failed)") : nil
+            banner = StatusBanner(kind: .error, key: err.l10nKey, suffix: suffix)
             onStatusAppearanceChanged?()
             return
         }
@@ -415,10 +421,11 @@ final class AppState: ObservableObject {
     }
 
     func copyDiagnostics() {
+        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
         var lines = [
-            "EggControl 2.1.0 diagnostics",
+            "EggControl \(appVersion) diagnostics",
             "inputMonitoringGranted=\(EndgameHIDReader.hasListenEventPermission())",
-            "isDisconnected=\(isDisconnected) isAsleep=\(isAsleep) isPermissionDenied=\(isPermissionDenied)",
+            "isDisconnected=\(isDisconnected) isAsleep=\(isAsleep) isPermissionDenied=\(isPermissionDenied)"
         ]
         if let id = lastIdentity {
             lines.append(String(format: "model=%@ usbPID=0x%04X mousePID=0x%04X gen=%d wired=%@ verifiedWrite=%@ mouseFW=%@ dongleFW=%@",

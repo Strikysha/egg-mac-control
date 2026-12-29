@@ -13,10 +13,10 @@ jobs:
   build-and-test:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install lint tools
-        run: brew install actionlint swiftlint
+        run: brew install actionlint swiftlint shellcheck
 
       - name: Lint shell scripts
         run: shellcheck build.sh

@@ -254,15 +254,18 @@ private func runSelfTest() -> Int32 {
     let cmd = EndgameGearModel.makeCommand(cmd: 0x15, target: 0x0F, payload: powerV2, lenByte: 0x0A)
     expect(cmd.count == 64 && cmd[0] == 0xA1 && cmd[1] == 0x15 && cmd[2] == 0x0F && cmd[3] == 0x0A && cmd[16] == 1 && cmd[26] == 0, "write 0x15 frame shape")
 
-    // 9. Sleep timer edge cases + disabled minutes preservation
-    expect(SleepTimer.decode(0x80).enabled == false, "sleep timer off")
+    // 9. Sleep timer edge cases + disabled minutes preservation + editability
+    expect(SleepTimer.decode(0x80).enabled == false && SleepTimer.decode(0x80).encodedByte == 0x80, "sleep timer off")
     expect(SleepTimer.decode(0x85).enabled == false && SleepTimer.decode(0x85).encodedByte == 0x85, "sleep timer preserves disabled minutes")
+    var editedDisabled = SleepTimer.decode(0x80); editedDisabled.minutes = 12
+    expect(editedDisabled.encodedByte == (0x80 | 12), "disabled timer minutes edit respected")
+    expect(SleepTimer.decode(0x00).encodedByte == 0x00, "sleep timer raw 0x00 idempotent")
     expect(SleepTimer.decode(15).enabled == true && SleepTimer.decode(15).minutes == 15, "sleep timer 15m")
 
     // 10. Unknown flagsByte bits preserved on rebuild
     var reservedFlags = cfg
     reservedFlags.rawFlags = 0x80 | 0x21
-    expect((reservedFlags.flagsByte & 0x80) == 0x80, "unknown flags bit preserved")
+    expect(((reservedFlags.flagsByte) & 0x80) == 0x80, "unknown flags bit preserved")
 
     // 10. Localization key parity across every language
     let baseKeys = Set(L10n.english.keys)

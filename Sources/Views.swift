@@ -711,10 +711,10 @@ private struct SensorSettingsTab: View {
     }
 
     private func bindingForDraft() -> Binding<MouseConfig>? {
-        guard state.draftConfig != nil else { return nil }
+        guard let initial = state.draftConfig else { return nil }
         return Binding(
-            get: { state.draftConfig! },
-            set: { state.draftConfig = $0 }
+            get: { state.draftConfig ?? initial },
+            set: { if state.draftConfig != nil { state.draftConfig = $0 } }
         )
     }
 
@@ -749,10 +749,10 @@ private struct ButtonsSettingsTab: View {
 
     var body: some View {
         ScrollView {
-            if state.draftConfig != nil {
+            if let initial = state.draftConfig {
                 let draft = Binding(
-                    get: { state.draftConfig! },
-                    set: { state.draftConfig = $0 }
+                    get: { state.draftConfig ?? initial },
+                    set: { if state.draftConfig != nil { state.draftConfig = $0 } }
                 )
                 VStack(alignment: .leading, spacing: 14) {
                     GroupBox(state.t("buttons.global_filters")) {
@@ -789,6 +789,7 @@ private struct ButtonsSettingsTab: View {
                                                 Text(pair.1).tag(pair.0)
                                             }
                                         }
+                                        .accessibilityLabel(btn.name(language: state.language))
                                         .frame(width: 112)
                                     } else {
                                         Text("—")
@@ -824,10 +825,10 @@ private struct PowerSettingsTab: View {
 
     var body: some View {
         ScrollView {
-            if state.draftConfig != nil {
+            if let initial = state.draftConfig {
                 let draft = Binding(
-                    get: { state.draftConfig! },
-                    set: { state.draftConfig = $0 }
+                    get: { state.draftConfig ?? initial },
+                    set: { if state.draftConfig != nil { state.draftConfig = $0 } }
                 )
                 VStack(alignment: .leading, spacing: 14) {
                     GroupBox(state.t("power.saving_group")) {

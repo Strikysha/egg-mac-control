@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
 
 permissions:
   contents: read
@@ -11,7 +11,7 @@ jobs:
   build:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Verify tag matches Info.plist version
         run: |
@@ -30,14 +30,11 @@ jobs:
           ARCHIVE="EggControl-${GITHUB_REF_NAME}-universal.zip"
           ditto -c -k --keepParent build/EggControl.app "${ARCHIVE}"
           shasum -a 256 "${ARCHIVE}" > "${ARCHIVE}.sha256"
-          echo "ARCHIVE=${ARCHIVE}" >> "${GITHUB_ENV}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-package
-          path: |
-            ${{ env.ARCHIVE }}
-            ${{ env.ARCHIVE }}.sha256
+          path: EggControl-${{ github.ref_name }}-universal.zip*
 
   publish:
     needs: build
@@ -45,17 +42,21 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-package
 
-      - name: Create GitHub Release
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            "EggControl-${GITHUB_REF_NAME}-universal.zip" \
-            "EggControl-${GITHUB_REF_NAME}-universal.zip.sha256" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --generate-notes \
-            --title "EggControl ${GITHUB_REF_NAME}"
+          ZIP="EggControl-${GITHUB_REF_NAME}-universal.zip"
+          SHA="${ZIP}.sha256"
+          if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "${ZIP}" "${SHA}" --repo "${GITHUB_REPOSITORY}" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" "${ZIP}" "${SHA}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --generate-notes \
+              --title "EggControl ${GITHUB_REF_NAME}"
+          fi
