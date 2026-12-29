@@ -201,12 +201,22 @@ struct PopoverView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 if let b = state.lastBattery {
-                    Text("\(b.percent)%")
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
-                        .foregroundStyle(state.isAsleep ? .secondary : batteryColor(b.percent))
-                    if b.isCharging && !state.isAsleep {
+                    if b.isCharging && b.percent < 100 && !state.isAsleep {
+                        // Official v1.02 tool hides raw % while charging (<100%) because voltage climbs under charge.
                         Image(systemName: "bolt.fill")
+                            .font(.system(size: 20, weight: .bold))
                             .foregroundStyle(.green)
+                        Text(state.t("status.charging"))
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .foregroundStyle(.green)
+                    } else {
+                        Text("\(b.percent)%")
+                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .foregroundStyle(state.isAsleep ? .secondary : batteryColor(b.percent))
+                        if b.isCharging && !state.isAsleep {
+                            Image(systemName: "bolt.fill")
+                                .foregroundStyle(.green)
+                        }
                     }
                     if let v = b.voltageString(language: state.language) {
                         Text(v)
@@ -237,12 +247,14 @@ struct PopoverView: View {
 
             if let b = state.lastBattery {
                 GeometryReader { geo in
+                    let chargingUnknown = b.isCharging && b.percent < 100 && !state.isAsleep
                     ZStack(alignment: .leading) {
                         Capsule()
                             .fill(.quaternary)
                         Capsule()
-                            .fill(state.isAsleep ? Color.secondary.opacity(0.5) : batteryColor(b.percent))
-                            .frame(width: max(6, geo.size.width * CGFloat(max(0, min(100, b.percent))) / 100.0))
+                            .fill(chargingUnknown ? Color.green : (state.isAsleep ? Color.secondary.opacity(0.5) : batteryColor(b.percent)))
+                            .frame(width: chargingUnknown ? geo.size.width : max(6, geo.size.width * CGFloat(max(0, min(100, b.percent))) / 100.0))
+                            .opacity(chargingUnknown ? 0.65 : 1.0)
                     }
                 }
                 .frame(height: 6)

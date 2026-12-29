@@ -18,8 +18,9 @@ Native macOS menu bar battery monitor and configurator for **Endgame Gear 4K wir
 
 | Model | USB PID | Generation | Status |
 | --- | --- | --- | --- |
-| XM2w 4k v2 (HS Dongle) | `0x3367:0x1970` | gen 2 | Tested on real hardware (read + `0x15` write verified, FW `1.07` / dongle `1.01`) |
-| XM2w 4k v2 (wired) | `0x3367:0x1982`, `0x1981` | gen 2 | Implemented (untested on hardware) |
+| XM2w 4k v2 (HS Dongle) | `0x3367:0x1970` | gen 2 | Tested on real hardware (read + `0x14`/`0x15` write verified, FW `1.07` / dongle `1.01`) |
+| XM2w 4k v2 (wired) | `0x3367:0x1982` | gen 2 | Tested on real hardware (charging status + FW `1.07` verified; shows `Charging` until 100%, matching official tool) |
+| XM2w 4k v2 (wired variant) | `0x3367:0x1981` | gen 2 | Implemented (untested on hardware) |
 | OP1w 4k v2 | `0x3367:0x1984` | gen 2 | Implemented (untested on hardware) |
 | OP1w 4k v2 (variant) | `0x3367:0x1983` | gen 2 | Read-only (unverified) |
 | XM2w 4k (v1) | `0x3367:0x1968` | gen 1 | Implemented (untested on hardware) |

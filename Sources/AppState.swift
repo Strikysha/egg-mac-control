@@ -98,6 +98,7 @@ final class AppState: ObservableObject {
     private let reader = EndgameHIDReader()
     private let queue = DispatchQueue(label: "io.github.strikysha.eggcontrol.hid", qos: .utility)
     private var timer: Timer?
+    private var bannerDismissWorkItem: DispatchWorkItem?
     private var notifiedLowForCurrentDrop = false
     private var hasLoadedConfigOnce = false
 
@@ -141,7 +142,10 @@ final class AppState: ObservableObject {
             return " zzz"
         }
         if let b = lastBattery {
-            return b.isCharging ? " \(b.percent)% ⚡" : " \(b.percent)%"
+            if b.isCharging {
+                return b.percent >= 100 ? " 100% ⚡" : " ⚡"
+            }
+            return " \(b.percent)%"
         }
         if lastError != nil { return " ?" }
         return " —"
@@ -167,6 +171,9 @@ final class AppState: ObservableObject {
             let wired = (lastIdentity?.isWired == true) || b.isCharging
             let mode = wired ? t("status.wired") : t("status.wireless")
             let volt = b.voltageString(language: language).map { ", \($0)" } ?? ""
+            if b.isCharging && b.percent < 100 {
+                return "\(name): \(t("status.charging"))\(volt) (\(mode))"
+            }
             return "\(name): \(b.percent)%\(volt) (\(mode))"
         }
         return "EggControl"
@@ -217,6 +224,7 @@ final class AppState: ObservableObject {
                 liveConfig = nil
                 hasLoadedConfigOnce = false
                 lastBattery = nil
+                setBanner(nil)
             }
             snapshot = snap
             lastIdentity = snap.identity
@@ -235,13 +243,18 @@ final class AppState: ObservableObject {
                 }
                 hasLoadedConfigOnce = true
                 if banner?.l10nKey == "banner.config_retry" {
-                    banner = nil
+                    setBanner(nil)
+                }
+            } else if identityChanged {
+                // Trigger an immediate full config read after switching wired <-> wireless.
+                DispatchQueue.main.async { [weak self] in
+                    self?.refresh(includeConfig: true)
                 }
             } else if requestedConfig && liveConfig == nil {
-                banner = StatusBanner(kind: .warn, key: "banner.config_retry")
+                setBanner(StatusBanner(kind: .warn, key: "banner.config_retry"))
             }
             if banner?.l10nKey == "perm.banner" || (banner?.kind == .error && banner?.rawText != nil) {
-                banner = nil
+                setBanner(nil)
             }
         case .asleep(let id, let bat):
             isAsleep = true
@@ -251,22 +264,24 @@ final class AppState: ObservableObject {
                     draftConfig = nil
                     liveConfig = nil
                     hasLoadedConfigOnce = false
+                    setBanner(nil)
                 }
                 lastIdentity = id
             }
             if let bat { lastBattery = bat }
         case .permissionDenied:
             isPermissionDenied = true
-            banner = StatusBanner(kind: .error, key: "perm.banner")
+            setBanner(StatusBanner(kind: .error, key: "perm.banner"))
         case .disconnected:
             isDisconnected = true
             lastBattery = nil
             liveConfig = nil
             draftConfig = nil
             hasLoadedConfigOnce = false
+            setBanner(nil)
         case .error(let msg):
             lastError = msg
-            banner = StatusBanner(kind: .error, rawText: msg)
+            setBanner(StatusBanner(kind: .error, rawText: msg))
         }
         onStatusAppearanceChanged?()
     }
@@ -289,10 +304,27 @@ final class AppState: ObservableObject {
         apply(baseline: live, desired: updated)
     }
 
+    private func setBanner(_ newBanner: StatusBanner?, autoDismissSeconds: TimeInterval? = nil) {
+        bannerDismissWorkItem?.cancel()
+        bannerDismissWorkItem = nil
+        banner = newBanner
+        let dismissAfter = autoDismissSeconds ?? (newBanner?.kind == .ok ? 5.0 : nil)
+        if let delay = dismissAfter, newBanner != nil {
+            let work = DispatchWorkItem { [weak self] in
+                Task { @MainActor in
+                    guard let self, self.banner == newBanner else { return }
+                    self.banner = nil
+                }
+            }
+            bannerDismissWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        }
+    }
+
     func resetDraft() {
         draftConfig = liveConfig
         if banner?.l10nKey == "banner.pending_settings" {
-            banner = nil
+            setBanner(nil)
         }
     }
 
@@ -322,7 +354,7 @@ final class AppState: ObservableObject {
             return
         }
         if !outcome.wroteSensor && !outcome.wrotePower {
-            banner = StatusBanner(kind: .info, key: "banner.no_changes")
+            setBanner(StatusBanner(kind: .info, key: "banner.no_changes"), autoDismissSeconds: 4.0)
             return
         }
         if let snap = outcome.snapshot {
@@ -342,7 +374,7 @@ final class AppState: ObservableObject {
             let parts = [outcome.wrotePower ? "0x15" : nil, outcome.wroteSensor ? "0x14" : nil]
                 .compactMap { $0 }
                 .joined(separator: "+")
-            banner = StatusBanner(kind: .ok, key: "banner.saved_ok", suffix: "(\(parts))")
+            setBanner(StatusBanner(kind: .ok, key: "banner.saved_ok", suffix: "(\(parts))"))
         } else {
             banner = StatusBanner(kind: .warn, key: "banner.mismatch", suffix: outcome.mismatches.joined(separator: ", "))
         }
@@ -414,7 +446,7 @@ final class AppState: ObservableObject {
         }
         if let url = reader.saveBackup(blob: bytes, config: cfg, identity: snap.identity) {
             lastBackupURL = url
-            banner = StatusBanner(kind: .ok, key: "banner.backup_saved", suffix: url.lastPathComponent)
+            setBanner(StatusBanner(kind: .ok, key: "banner.backup_saved", suffix: url.lastPathComponent))
         } else {
             banner = StatusBanner(kind: .error, key: "banner.backup_failed")
         }
@@ -446,7 +478,7 @@ final class AppState: ObservableObject {
         }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
-        banner = StatusBanner(kind: .ok, key: "banner.diag_copied")
+        setBanner(StatusBanner(kind: .ok, key: "banner.diag_copied"))
     }
 
     func openSettings() {
