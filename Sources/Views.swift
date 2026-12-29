@@ -89,7 +89,8 @@ struct PopoverView: View {
                 }
             }
 
-            if let banner = state.banner {
+            if let banner = state.banner,
+               !(state.isPermissionDenied && banner.l10nKey == "perm.banner") {
                 BannerStrip(banner: banner, language: state.language)
             }
 
@@ -929,6 +930,7 @@ private struct DeviceSettingsTab: View {
                                 .foregroundStyle(EndgameHIDReader.hasListenEventPermission() ? .green : .red)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(6)
                 }
 
@@ -964,21 +966,34 @@ private struct DeviceSettingsTab: View {
                 }
 
                 GroupBox(state.t("device.tools_group")) {
-                    HStack(spacing: 8) {
-                        Button(state.t("device.export_backup")) {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                        Button {
                             state.exportBackupNow()
+                        } label: {
+                            Text(state.t("device.export_backup"))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity)
                         }
                         .disabled(state.liveConfig == nil)
 
-                        Button(state.t("device.open_backups")) {
+                        Button {
                             state.openBackupsFolder()
+                        } label: {
+                            Text(state.t("device.open_backups"))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity)
                         }
 
-                        Button(state.t("device.copy_diag")) {
+                        Button {
                             state.copyDiagnostics()
+                        } label: {
+                            Text(state.t("device.copy_diag"))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity)
                         }
-
-                        Spacer()
                     }
                     .padding(6)
                 }
