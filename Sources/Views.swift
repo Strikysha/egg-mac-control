@@ -266,7 +266,7 @@ struct PopoverView: View {
 
     private func quickControlsCard(cfg: MouseConfig) -> some View {
         let wired = state.lastIdentity?.isWired ?? false
-        let primaryRates: [PollingRate] = wired ? [.hz1000] : [.hz1000, .hz2000, .hz4000]
+        let primaryRates: [PollingRate] = [.hz1000, .hz2000, .hz4000]
         return VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
@@ -293,11 +293,11 @@ struct PopoverView: View {
                         .tint(selected ? .accentColor : .gray.opacity(0.28))
                         .foregroundStyle(selected ? .white : .primary)
                         .controlSize(.small)
-                        .disabled(!state.canWrite)
+                        .disabled(!state.canWrite || wired)
                     }
-                    if !wired && cfg.gen == 2 {
+                    if cfg.gen == 2 {
                         Menu {
-                            ForEach(PollingRate.options(forGen: cfg.gen, wired: wired)) { rate in
+                            ForEach(PollingRate.options(forGen: cfg.gen, wired: false)) { rate in
                                 Button {
                                     state.quickApply { $0.polling = rate }
                                 } label: {
@@ -314,8 +314,13 @@ struct PopoverView: View {
                                 .frame(width: 24, height: 22)
                         }
                         .menuStyle(.borderlessButton)
-                        .disabled(!state.canWrite)
+                        .disabled(!state.canWrite || wired)
                     }
+                }
+                if wired {
+                    Text(state.t("popover.wired_poll_note"))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -680,11 +685,12 @@ private struct SensorSettingsTab: View {
                             HStack {
                                 Text(state.t("sensor.polling"))
                                 Picker("", selection: draft.polling) {
-                                    ForEach(PollingRate.options(forGen: gen, wired: wired)) { rate in
+                                    ForEach(PollingRate.options(forGen: gen, wired: false)) { rate in
                                         Text(rate.label(language: state.language)).tag(rate)
                                     }
                                 }
                                 .frame(width: 175)
+                                .disabled(wired)
                                 Spacer()
                                 Text(state.t("sensor.lod"))
                                 Picker("", selection: draft.lodMM) {
