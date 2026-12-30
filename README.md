@@ -9,6 +9,12 @@ Native macOS menu bar battery monitor and configurator for **Endgame Gear 4K wir
 
 > **Disclaimer:** EggControl is an independent, unofficial open-source project and is not affiliated with or endorsed by Endgame Gear / Pro Gamersware GmbH.
 
+## Screenshots
+
+| Menu Bar Popover | Settings (Sensor) | Settings (Power & Presets) |
+| --- | --- | --- |
+| ![EggControl menu bar popover](docs/images/popover.png) | ![EggControl Sensor settings](docs/images/settings-sensor.png) | ![EggControl Power and presets settings](docs/images/settings-power.png) |
+
 ## Features
 
 - **Menu bar popover:** live battery percentage, voltage (`V`), color-coded bar, connection badge (`2.4 GHz` / `Wired ⚡` / `Asleep`), mouse & dongle firmware versions, one-click **Polling Rate** (`1K / 2K / 4K / 1K Eco / 125`), **CPI stage** selector (`1–4`), `Motion Sync`, `Glass Mode`, `Angle Snap`, and `Ripple`.
@@ -61,13 +67,15 @@ Download `EggControl-vX.Y.Z-universal.zip` (and optional `.sha256`) from [GitHub
 shasum -a 256 -c EggControl-vX.Y.Z-universal.zip.sha256
 ```
 
-### Option 2: Homebrew Tap (template included)
-
-A ready-to-publish Cask formula lives at [packaging/homebrew/eggcontrol.rb](packaging/homebrew/eggcontrol.rb). Once copied to a `Strikysha/homebrew-tap` repository (under `Casks/eggcontrol.rb` with the release SHA256), users can install with:
+### Option 2: Homebrew Tap
 
 ```bash
 brew install --cask strikysha/tap/eggcontrol
 ```
+
+(Or add the tap explicitly: `brew tap strikysha/tap && brew install --cask eggcontrol`.)
+
+The source Cask lives in [`Strikysha/homebrew-tap`](https://github.com/Strikysha/homebrew-tap) (mirrored in [packaging/homebrew/eggcontrol.rb](packaging/homebrew/eggcontrol.rb)).
 
 > Official `homebrew-cask` requires Apple notarization; a personal tap is the recommended Homebrew distribution path for ad-hoc signed releases.
 
