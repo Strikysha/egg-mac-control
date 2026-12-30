@@ -2,12 +2,13 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     private let state = AppState()
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
     private var popoverHosting: NSHostingController<PopoverView>?
     private var settingsWindow: NSWindow?
+    private var settingsToolbar: NSToolbar?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let hosting = NSHostingController(rootView: PopoverView(state: state))
@@ -28,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         state.onStatusAppearanceChanged = { [weak self] in
             self?.updateStatusButton()
             self?.syncPopoverSize()
-            self?.settingsWindow?.title = self?.state.t("app.settings_title") ?? "EggControl"
+            self?.refreshSettingsChrome()
         }
         state.onOpenSettingsRequested = { [weak self] in
             self?.popover.performClose(nil)
@@ -112,19 +113,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func openSettingsWindow() {
         if let w = settingsWindow {
-            w.title = state.t("app.settings_title")
+            refreshSettingsChrome()
             w.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             state.refresh(includeConfig: true)
             return
         }
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 600, height: 575),
-            styleMask: [.titled, .closable, .miniaturizable],
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 680),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
+        window.minSize = NSSize(width: 620, height: 540)
         window.title = state.t("app.settings_title")
+        window.toolbarStyle = .preference
+
+        let toolbar = NSToolbar(identifier: "EggControlSettingsToolbar")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconAndLabel
+        toolbar.allowsUserCustomization = false
+        toolbar.selectedItemIdentifier = NSToolbarItem.Identifier((SettingsTab(rawValue: state.selectedSettingsTab) ?? .sensor).toolbarIdentifier)
+        window.toolbar = toolbar
+        settingsToolbar = toolbar
+
         window.center()
         window.isReleasedWhenClosed = false
         window.contentViewController = NSHostingController(rootView: SettingsWindowView(state: state))
@@ -132,6 +144,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow = window
         state.refresh(includeConfig: true)
+    }
+
+    private func refreshSettingsChrome() {
+        guard let window = settingsWindow else { return }
+        let tab = SettingsTab(rawValue: state.selectedSettingsTab) ?? .sensor
+        window.title = state.t(tab.titleKey)
+        if let toolbar = settingsToolbar {
+            toolbar.selectedItemIdentifier = NSToolbarItem.Identifier(tab.toolbarIdentifier)
+            for item in toolbar.items {
+                if let matched = SettingsTab.allCases.first(where: { $0.toolbarIdentifier == item.itemIdentifier.rawValue }) {
+                    item.label = state.t(matched.titleKey)
+                }
+            }
+        }
+    }
+
+    @objc private func toolbarTabClicked(_ sender: NSToolbarItem) {
+        if let tab = SettingsTab.allCases.first(where: { $0.toolbarIdentifier == sender.itemIdentifier.rawValue }) {
+            state.selectedSettingsTab = tab.rawValue
+            refreshSettingsChrome()
+        }
+    }
+
+    nonisolated func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        SettingsTab.allCases.map { NSToolbarItem.Identifier($0.toolbarIdentifier) }
+    }
+
+    nonisolated func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+
+    nonisolated func toolbarSelectableItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+
+    nonisolated func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        guard let tab = SettingsTab.allCases.first(where: { $0.toolbarIdentifier == itemIdentifier.rawValue }) else {
+            return nil
+        }
+        return MainActor.assumeIsolated {
+            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+            item.label = state.t(tab.titleKey)
+            item.image = NSImage(systemSymbolName: tab.icon, accessibilityDescription: state.t(tab.titleKey))
+            item.target = self
+            item.action = #selector(toolbarTabClicked(_:))
+            return item
+        }
     }
 }
 

@@ -22,7 +22,7 @@ struct BannerStrip: View {
     let banner: StatusBanner
     let language: AppLanguage
 
-    var color: Color {
+    private var color: Color {
         switch banner.kind {
         case .ok: return .green
         case .warn: return .orange
@@ -31,7 +31,7 @@ struct BannerStrip: View {
         }
     }
 
-    var icon: String {
+    private var icon: String {
         switch banner.kind {
         case .ok: return "checkmark.circle.fill"
         case .warn: return "exclamationmark.triangle.fill"
@@ -85,7 +85,7 @@ struct PopoverView: View {
                         .disabled(state.isBusy)
                     }
                     .padding(10)
-                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                    .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 10))
                 }
             }
 
@@ -106,7 +106,7 @@ struct PopoverView: View {
         HStack(spacing: 10) {
             ZStack {
                 Circle()
-                    .fill(.quaternary)
+                    .fill(.fill.quaternary)
                     .frame(width: 34, height: 34)
                 Image(systemName: state.menuBarSymbol)
                     .font(.system(size: 16, weight: .semibold))
@@ -131,23 +131,31 @@ struct PopoverView: View {
             Button {
                 state.refresh(includeConfig: true)
             } label: {
-                if state.isBusy || state.isApplying {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: "arrow.clockwise")
+                Group {
+                    if state.isBusy || state.isApplying {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                    }
                 }
+                .frame(width: 20, height: 20)
             }
             .buttonStyle(.borderless)
+            .controlSize(.small)
             .help(state.t("popover.refresh"))
+            .accessibilityLabel(state.t("popover.refresh"))
             .disabled(state.isBusy || state.isApplying)
 
             Button {
                 state.openSettings()
             } label: {
                 Image(systemName: "slider.horizontal.3")
+                    .frame(width: 20, height: 20)
             }
             .buttonStyle(.borderless)
+            .controlSize(.small)
             .help(state.t("popover.open_settings_help"))
+            .accessibilityLabel(state.t("popover.open_settings_help"))
         }
     }
 
@@ -181,7 +189,7 @@ struct PopoverView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack {
+            HStack(spacing: 8) {
                 Button(state.t("perm.request")) {
                     state.requestAccess()
                 }
@@ -193,7 +201,7 @@ struct PopoverView: View {
                 .controlSize(.small)
             }
         }
-        .padding(10)
+        .padding(12)
         .background(.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
     }
 
@@ -204,7 +212,7 @@ struct PopoverView: View {
                     if b.isCharging && b.percent < 100 && !state.isAsleep {
                         // Official v1.02 tool hides raw % while charging (<100%) because voltage climbs under charge.
                         Image(systemName: "bolt.fill")
-                            .font(.system(size: 20, weight: .bold))
+                            .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(.green)
                         Text(state.t("status.charging"))
                             .font(.system(size: 22, weight: .bold, design: .rounded))
@@ -250,7 +258,7 @@ struct PopoverView: View {
                     let chargingUnknown = b.isCharging && b.percent < 100 && !state.isAsleep
                     ZStack(alignment: .leading) {
                         Capsule()
-                            .fill(.quaternary)
+                            .fill(.fill.tertiary)
                         Capsule()
                             .fill(chargingUnknown ? Color.green : (state.isAsleep ? Color.secondary.opacity(0.5) : batteryColor(b.percent)))
                             .frame(width: chargingUnknown ? geo.size.width : max(6, geo.size.width * CGFloat(max(0, min(100, b.percent))) / 100.0))
@@ -261,13 +269,14 @@ struct PopoverView: View {
             }
         }
         .padding(12)
-        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func quickControlsCard(cfg: MouseConfig) -> some View {
         let wired = state.lastIdentity?.isWired ?? false
         let primaryRates: [PollingRate] = [.hz1000, .hz2000, .hz4000]
         return VStack(alignment: .leading, spacing: 10) {
+            // Polling rate
             VStack(alignment: .leading, spacing: 4) {
                 if wired {
                     HStack {
@@ -290,22 +299,19 @@ struct PopoverView: View {
                             .foregroundStyle(.secondary)
                     }
                     HStack(spacing: 6) {
-                        ForEach(primaryRates) { rate in
-                            let selected = cfg.polling == rate
-                            Button {
-                                state.quickApply { $0.polling = rate }
-                            } label: {
-                                Text(rate.shortLabel)
-                                    .font(.caption.weight(.semibold))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 4)
+                        Picker(state.t("popover.polling"), selection: Binding(
+                            get: { cfg.polling },
+                            set: { newRate in state.quickApply { $0.polling = newRate } }
+                        )) {
+                            ForEach(primaryRates) { rate in
+                                Text(rate.shortLabel).tag(rate)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(selected ? .accentColor : .gray.opacity(0.28))
-                            .foregroundStyle(selected ? .white : .primary)
-                            .controlSize(.small)
-                            .disabled(!state.canWrite)
                         }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .controlSize(.small)
+                        .disabled(!state.canWrite)
+
                         if cfg.gen == 2 {
                             Menu {
                                 ForEach(PollingRate.options(forGen: cfg.gen, wired: false)) { rate in
@@ -321,16 +327,19 @@ struct PopoverView: View {
                                     }
                                 }
                             } label: {
-                                Image(systemName: "ellipsis")
-                                    .frame(width: 24, height: 22)
+                                Image(systemName: "ellipsis.circle")
+                                    .frame(width: 20, height: 20)
                             }
                             .menuStyle(.borderlessButton)
+                            .menuIndicator(.hidden)
+                            .fixedSize()
                             .disabled(!state.canWrite)
                         }
                     }
                 }
             }
 
+            // Active CPI stage
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(state.t("popover.cpi_active"))
@@ -353,43 +362,84 @@ struct PopoverView: View {
                                     .fill(stageDotColor(idx))
                                     .frame(width: 6, height: 6)
                                 Text(stage.displayText)
-                                    .font(.caption2.monospacedDigit().weight(selected ? .bold : .regular))
+                                    .font(.caption2.monospacedDigit().weight(selected ? .semibold : .regular))
                                     .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
+                                    .minimumScaleFactor(0.75)
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
-                            .background(selected ? Color.accentColor.opacity(0.22) : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
+                            .background(selected ? Color.accentColor.opacity(0.20) : Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 7))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 7)
                                     .stroke(selected ? Color.accentColor : Color.clear, lineWidth: 1)
                             )
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("CPI \(idx + 1): \(stage.displayText)")
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                         .disabled(!state.canWrite)
                     }
                 }
             }
 
-            HStack(spacing: 6) {
-                QuickChip(title: state.t("sensor.motion_sync"), isOn: cfg.motionSync, enabled: state.canWrite) {
-                    state.quickApply { $0.motionSync.toggle() }
-                }
-                if cfg.gen == 2 {
-                    QuickChip(title: state.t("sensor.glass"), isOn: cfg.glass, enabled: state.canWrite) {
-                        state.quickApply {
-                            $0.glass.toggle()
-                            $0.sanitizeForGen()
+            // Native toggle buttons for quick sensor options (proper accessibility on/off state)
+            Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+                GridRow {
+                    Toggle(isOn: Binding(
+                        get: { cfg.motionSync },
+                        set: { val in state.quickApply { $0.motionSync = val } }
+                    )) {
+                        Text(state.t("sensor.motion_sync"))
+                            .font(.caption2.weight(.medium))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .toggleStyle(.button)
+                    .controlSize(.small)
+                    .disabled(!state.canWrite)
+
+                    if cfg.gen == 2 {
+                        Toggle(isOn: Binding(
+                            get: { cfg.glass },
+                            set: { val in
+                                state.quickApply {
+                                    $0.glass = val
+                                    $0.sanitizeForGen()
+                                }
+                            }
+                        )) {
+                            Text(state.t("sensor.glass"))
+                                .font(.caption2.weight(.medium))
+                                .frame(maxWidth: .infinity)
                         }
+                        .toggleStyle(.button)
+                        .controlSize(.small)
+                        .disabled(!state.canWrite)
                     }
                 }
-            }
-            HStack(spacing: 6) {
-                QuickChip(title: state.t("sensor.angle_snap"), isOn: cfg.angleSnap, enabled: state.canWrite) {
-                    state.quickApply { $0.angleSnap.toggle() }
-                }
-                QuickChip(title: state.t("sensor.ripple"), isOn: cfg.ripple, enabled: state.canWrite) {
-                    state.quickApply { $0.ripple.toggle() }
+                GridRow {
+                    Toggle(isOn: Binding(
+                        get: { cfg.angleSnap },
+                        set: { val in state.quickApply { $0.angleSnap = val } }
+                    )) {
+                        Text(state.t("sensor.angle_snap"))
+                            .font(.caption2.weight(.medium))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .toggleStyle(.button)
+                    .controlSize(.small)
+                    .disabled(!state.canWrite)
+
+                    Toggle(isOn: Binding(
+                        get: { cfg.ripple },
+                        set: { val in state.quickApply { $0.ripple = val } }
+                    )) {
+                        Text(state.t("sensor.ripple"))
+                            .font(.caption2.weight(.medium))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .toggleStyle(.button)
+                    .controlSize(.small)
+                    .disabled(!state.canWrite)
                 }
             }
 
@@ -405,11 +455,13 @@ struct PopoverView: View {
                 ))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer()
             }
         }
         .padding(12)
-        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 10))
     }
 
     private var footerBar: some View {
@@ -429,36 +481,20 @@ struct PopoverView: View {
     }
 }
 
-private struct QuickChip: View {
-    let title: String
-    let isOn: Bool
-    let enabled: Bool
-    let action: () -> Void
+// MARK: - Settings Window (Native macOS HIG grouped Forms + NSToolbar tabs)
 
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Circle()
-                    .fill(isOn ? Color.accentColor : Color.secondary.opacity(0.4))
-                    .frame(width: 6, height: 6)
-                Text(title)
-                    .font(.caption2.weight(.medium))
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(isOn ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-    }
-}
-
-// MARK: - Settings Window
-
-private enum SettingsTab: Int, CaseIterable, Identifiable {
+enum SettingsTab: Int, CaseIterable, Identifiable {
     case sensor = 0, buttons = 1, power = 2, device = 3
     var id: Int { rawValue }
+
+    var toolbarIdentifier: String {
+        switch self {
+        case .sensor: return "tab.sensor"
+        case .buttons: return "tab.buttons"
+        case .power: return "tab.power"
+        case .device: return "tab.device"
+        }
+    }
 
     var titleKey: String {
         switch self {
@@ -488,35 +524,6 @@ struct SettingsWindowView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                ForEach(SettingsTab.allCases) { tab in
-                    let isSelected = (selectedTab == tab)
-                    Button {
-                        state.selectedSettingsTab = tab.rawValue
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: tab.icon)
-                                .font(.caption)
-                            Text(state.t(tab.titleKey))
-                                .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                                .lineLimit(1)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .foregroundStyle(isSelected ? .white : .primary)
-                        .background(
-                            isSelected ? Color.accentColor : Color.primary.opacity(0.06),
-                            in: RoundedRectangle(cornerRadius: 8)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-
-            Divider()
-
             Group {
                 switch selectedTab {
                 case .sensor:
@@ -533,8 +540,8 @@ struct SettingsWindowView: View {
 
             if let banner = state.banner {
                 BannerStrip(banner: banner, language: state.language)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 10)
             }
 
             Divider()
@@ -552,30 +559,36 @@ struct SettingsWindowView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+
                 Spacer()
+
+                if state.isApplying {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+
                 Button(state.t("footer.refresh_mouse")) {
                     state.refresh(includeConfig: true)
                 }
                 .disabled(state.isBusy || state.isApplying)
 
-                if state.hasPendingChanges {
-                    Button(state.t("footer.reset")) {
-                        state.resetDraft()
-                    }
-                    .disabled(state.isApplying)
+                Button(state.t("footer.reset")) {
+                    state.resetDraft()
                 }
+                .keyboardShortcut(.cancelAction)
+                .disabled(!state.hasPendingChanges || state.isApplying)
 
-                Button(state.isApplying ? state.t("footer.saving") : state.t("footer.save")) {
+                Button(state.t("footer.save")) {
                     state.applyDraft()
                 }
                 .buttonStyle(.borderedProminent)
-                .tint((state.hasPendingChanges && state.canWrite) ? .accentColor : .gray.opacity(0.4))
+                .keyboardShortcut(.defaultAction)
                 .disabled(!state.hasPendingChanges || !state.canWrite)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
         }
-        .frame(width: 600, height: 575)
+        .frame(minWidth: 620, idealWidth: 640, minHeight: 540, idealHeight: 680)
     }
 }
 
@@ -583,156 +596,170 @@ private struct SensorSettingsTab: View {
     @ObservedObject var state: AppState
 
     var body: some View {
-        ScrollView {
-            if let draft = bindingForDraft() {
-                let gen = draft.wrappedValue.gen
-                let step = gen == 2 ? 10 : 50
-                let minCPI = gen == 2 ? 10 : 50
-                let maxCPI = gen == 2 ? 30000 : 26000
-                let wired = state.lastIdentity?.isWired ?? false
+        if let draft = bindingForDraft() {
+            let gen = draft.wrappedValue.gen
+            let step = gen == 2 ? 10 : 50
+            let minCPI = gen == 2 ? 10 : 50
+            let maxCPI = gen == 2 ? 30000 : 26000
+            let wired = state.lastIdentity?.isWired ?? false
 
-                VStack(alignment: .leading, spacing: 14) {
-                    GroupBox(state.t("sensor.cpi_group")) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text(state.t("sensor.stage_count"))
-                                Picker("", selection: draft.levels) {
-                                    ForEach(1...4, id: \.self) { n in
-                                        Text("\(n)").tag(n)
-                                    }
+            Form {
+                Section(state.t("sensor.cpi_group")) {
+                    LabeledContent(state.t("sensor.stage_count")) {
+                        HStack(spacing: 12) {
+                            Picker(state.t("sensor.stage_count"), selection: draft.levels) {
+                                ForEach(1...4, id: \.self) { n in
+                                    Text("\(n)").tag(n)
                                 }
-                                .pickerStyle(.segmented)
-                                .frame(width: 160)
-                                .onChange(of: draft.wrappedValue.levels) { _, newVal in
-                                    if draft.wrappedValue.activeStage >= newVal {
-                                        draft.wrappedValue.activeStage = max(0, newVal - 1)
-                                    }
-                                }
-                                Spacer()
-                                Text("\(state.t("sensor.step")) \(step) CPI")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
                             }
-
-                            ForEach(0..<4, id: \.self) { i in
-                                let enabled = i < draft.wrappedValue.levels
-                                HStack(spacing: 8) {
-                                    Button {
-                                        draft.wrappedValue.activeStage = i
-                                    } label: {
-                                        Image(systemName: draft.wrappedValue.activeStage == i ? "largecircle.fill.circle" : "circle")
-                                            .foregroundStyle(stageDotColor(i))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .disabled(!enabled)
-
-                                    Text("CPI \(i + 1)")
-                                        .font(.subheadline.monospacedDigit())
-                                        .frame(width: 48, alignment: .leading)
-
-                                    Toggle("X/Y", isOn: Binding(
-                                        get: { draft.wrappedValue.cpi[i].xyIndependent },
-                                        set: { val in
-                                            draft.wrappedValue.cpi[i].xyIndependent = val
-                                            if !val { draft.wrappedValue.cpi[i].y = draft.wrappedValue.cpi[i].x }
-                                        }
-                                    ))
-                                    .toggleStyle(.checkbox)
-                                    .disabled(!enabled)
-
-                                    TextField("X", value: Binding(
-                                        get: { draft.wrappedValue.cpi[i].x },
-                                        set: { val in
-                                            let c = MouseConfig.clampCPI(val, gen: gen)
-                                            draft.wrappedValue.cpi[i].x = c
-                                            if !draft.wrappedValue.cpi[i].xyIndependent {
-                                                draft.wrappedValue.cpi[i].y = c
-                                            }
-                                        }
-                                    ), format: .number)
-                                    .frame(width: 74)
-                                    .disabled(!enabled)
-
-                                    Stepper("", value: Binding(
-                                        get: { draft.wrappedValue.cpi[i].x },
-                                        set: { val in
-                                            let c = MouseConfig.clampCPI(val, gen: gen)
-                                            draft.wrappedValue.cpi[i].x = c
-                                            if !draft.wrappedValue.cpi[i].xyIndependent {
-                                                draft.wrappedValue.cpi[i].y = c
-                                            }
-                                        }
-                                    ), in: minCPI...maxCPI, step: step)
-                                    .labelsHidden()
-                                    .disabled(!enabled)
-
-                                    if draft.wrappedValue.cpi[i].xyIndependent {
-                                        Text("Y:")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                        TextField("Y", value: Binding(
-                                            get: { draft.wrappedValue.cpi[i].y },
-                                            set: { val in
-                                                draft.wrappedValue.cpi[i].y = MouseConfig.clampCPI(val, gen: gen)
-                                            }
-                                        ), format: .number)
-                                        .frame(width: 74)
-                                        .disabled(!enabled)
-                                    }
-
-                                    Spacer()
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .frame(width: 150)
+                            .onChange(of: draft.wrappedValue.levels) { _, newVal in
+                                if draft.wrappedValue.activeStage >= newVal {
+                                    draft.wrappedValue.activeStage = max(0, newVal - 1)
                                 }
-                                .opacity(enabled ? 1.0 : 0.45)
                             }
+                            Text("\(state.t("sensor.step")) \(step) CPI")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
-                        .padding(6)
                     }
 
-                    GroupBox(state.t("sensor.group")) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack {
-                                Text(state.t("sensor.polling"))
-                                Picker("", selection: draft.polling) {
-                                    ForEach(PollingRate.options(forGen: gen, wired: false)) { rate in
-                                        Text(rate.label(language: state.language)).tag(rate)
-                                    }
-                                }
-                                .frame(width: 175)
-                                .disabled(wired)
-                                Spacer()
-                                Text(state.t("sensor.lod"))
-                                Picker("", selection: draft.lodMM) {
-                                    ForEach(draft.wrappedValue.lodOptions, id: \.self) { mm in
-                                        Text(String(format: "%.1f %@", mm, state.t("status.mm"))).tag(mm)
-                                    }
-                                }
-                                .frame(width: 105)
-                            }
+                    Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
+                        GridRow {
+                            Text("").gridColumnAlignment(.center)
+                            Text("").gridColumnAlignment(.leading)
+                            Text("X").font(.caption).foregroundStyle(.secondary).gridColumnAlignment(.center)
+                            Text("").gridColumnAlignment(.leading)
+                            Text("Y").font(.caption).foregroundStyle(.secondary).gridColumnAlignment(.center)
+                            Text("").gridColumnAlignment(.leading)
+                            Text("X/Y").font(.caption).foregroundStyle(.secondary).gridColumnAlignment(.center)
+                        }
 
-                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 8) {
-                                Toggle(state.t("sensor.motion_sync"), isOn: draft.motionSync)
-                                Toggle(state.t("sensor.angle_snap"), isOn: draft.angleSnap)
-                                Toggle(state.t("sensor.ripple"), isOn: draft.ripple)
-                                if gen == 2 {
-                                    Toggle(state.t("sensor.glass"), isOn: Binding(
-                                        get: { draft.wrappedValue.glass },
-                                        set: { val in
-                                            draft.wrappedValue.glass = val
-                                            draft.wrappedValue.sanitizeForGen()
-                                        }
-                                    ))
-                                    Toggle(state.t("sensor.max_fps"), isOn: draft.maxFps)
+                        ForEach(0..<4, id: \.self) { i in
+                            let enabled = i < draft.wrappedValue.levels
+                            let xyOn = draft.wrappedValue.cpi[i].xyIndependent
+                            GridRow {
+                                Button {
+                                    draft.wrappedValue.activeStage = i
+                                } label: {
+                                    Image(systemName: draft.wrappedValue.activeStage == i ? "largecircle.fill.circle" : "circle")
+                                        .foregroundStyle(stageDotColor(i))
                                 }
-                                Toggle(state.t("sensor.led_liftoff"), isOn: draft.ledLiftoff)
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("CPI \(i + 1)")
+                                .accessibilityAddTraits(draft.wrappedValue.activeStage == i ? .isSelected : [])
+                                .disabled(!enabled)
+
+                                Text("CPI \(i + 1)")
+                                    .font(.subheadline.monospacedDigit())
+                                    .foregroundStyle(enabled ? .primary : .tertiary)
+
+                                TextField("X", value: Binding(
+                                    get: { draft.wrappedValue.cpi[i].x },
+                                    set: { val in
+                                        let c = MouseConfig.clampCPI(val, gen: gen)
+                                        draft.wrappedValue.cpi[i].x = c
+                                        if !draft.wrappedValue.cpi[i].xyIndependent {
+                                            draft.wrappedValue.cpi[i].y = c
+                                        }
+                                    }
+                                ), format: .number)
+                                .textFieldStyle(.roundedBorder)
+                                .multilineTextAlignment(.trailing)
+                                .frame(width: 78)
+                                .disabled(!enabled)
+
+                                Stepper("", value: Binding(
+                                    get: { draft.wrappedValue.cpi[i].x },
+                                    set: { val in
+                                        let c = MouseConfig.clampCPI(val, gen: gen)
+                                        draft.wrappedValue.cpi[i].x = c
+                                        if !draft.wrappedValue.cpi[i].xyIndependent {
+                                            draft.wrappedValue.cpi[i].y = c
+                                        }
+                                    }
+                                ), in: minCPI...maxCPI, step: step)
+                                .labelsHidden()
+                                .disabled(!enabled)
+
+                                TextField("Y", value: Binding(
+                                    get: { xyOn ? draft.wrappedValue.cpi[i].y : draft.wrappedValue.cpi[i].x },
+                                    set: { val in
+                                        draft.wrappedValue.cpi[i].y = MouseConfig.clampCPI(val, gen: gen)
+                                    }
+                                ), format: .number)
+                                .textFieldStyle(.roundedBorder)
+                                .multilineTextAlignment(.trailing)
+                                .frame(width: 78)
+                                .disabled(!enabled || !xyOn)
+
+                                Stepper("", value: Binding(
+                                    get: { xyOn ? draft.wrappedValue.cpi[i].y : draft.wrappedValue.cpi[i].x },
+                                    set: { val in
+                                        draft.wrappedValue.cpi[i].y = MouseConfig.clampCPI(val, gen: gen)
+                                    }
+                                ), in: minCPI...maxCPI, step: step)
+                                .labelsHidden()
+                                .disabled(!enabled || !xyOn)
+
+                                Toggle("X/Y", isOn: Binding(
+                                    get: { draft.wrappedValue.cpi[i].xyIndependent },
+                                    set: { val in
+                                        draft.wrappedValue.cpi[i].xyIndependent = val
+                                        if !val { draft.wrappedValue.cpi[i].y = draft.wrappedValue.cpi[i].x }
+                                    }
+                                ))
+                                .toggleStyle(.checkbox)
+                                .labelsHidden()
+                                .disabled(!enabled)
                             }
                         }
-                        .padding(6)
                     }
+                    .padding(.vertical, 2)
                 }
-                .padding(16)
-            } else {
-                emptyConfigView
+
+                Section(state.t("sensor.group")) {
+                    if wired {
+                        LabeledContent(state.t("sensor.polling")) {
+                            Text("\(state.t("popover.wired_poll_note")) \(draft.wrappedValue.polling.label(language: state.language))")
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Picker(state.t("sensor.polling"), selection: draft.polling) {
+                            ForEach(PollingRate.options(forGen: gen, wired: false)) { rate in
+                                Text(rate.label(language: state.language)).tag(rate)
+                            }
+                        }
+                    }
+
+                    Picker(state.t("sensor.lod"), selection: draft.lodMM) {
+                        ForEach(draft.wrappedValue.lodOptions, id: \.self) { mm in
+                            Text(String(format: "%.1f %@", mm, state.t("status.mm"))).tag(mm)
+                        }
+                    }
+
+                    Toggle(state.t("sensor.motion_sync"), isOn: draft.motionSync)
+                    Toggle(state.t("sensor.angle_snap"), isOn: draft.angleSnap)
+                    Toggle(state.t("sensor.ripple"), isOn: draft.ripple)
+                    if gen == 2 {
+                        Toggle(state.t("sensor.glass"), isOn: Binding(
+                            get: { draft.wrappedValue.glass },
+                            set: { val in
+                                draft.wrappedValue.glass = val
+                                draft.wrappedValue.sanitizeForGen()
+                            }
+                        ))
+                        Toggle(state.t("sensor.max_fps"), isOn: draft.maxFps)
+                    }
+                    Toggle(state.t("sensor.led_liftoff"), isOn: draft.ledLiftoff)
+                }
             }
+            .formStyle(.grouped)
+            .scrollBounceBehavior(.basedOnSize)
+        } else {
+            emptyConfigView(state: state)
         }
     }
 
@@ -742,20 +769,6 @@ private struct SensorSettingsTab: View {
             get: { state.draftConfig ?? initial },
             set: { if state.draftConfig != nil { state.draftConfig = $0 } }
         )
-    }
-
-    private var emptyConfigView: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "computermouse")
-                .font(.largeTitle)
-                .foregroundStyle(.secondary)
-            Text(state.t("sensor.empty_title"))
-                .font(.headline)
-            Text(state.t("sensor.empty_body"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, minHeight: 300)
     }
 }
 
@@ -774,74 +787,62 @@ private struct ButtonsSettingsTab: View {
     }
 
     var body: some View {
-        ScrollView {
-            if let initial = state.draftConfig {
-                let draft = Binding(
-                    get: { state.draftConfig ?? initial },
-                    set: { if state.draftConfig != nil { state.draftConfig = $0 } }
-                )
-                VStack(alignment: .leading, spacing: 14) {
-                    GroupBox(state.t("buttons.global_filters")) {
-                        HStack(spacing: 20) {
-                            Toggle(state.t("buttons.slamclick"), isOn: draft.slamclick)
-                            if draft.wrappedValue.gen == 2 {
-                                Toggle(state.t("buttons.multiclick"), isOn: draft.multiclick)
-                            } else {
-                                Toggle(state.t("buttons.jitter"), isOn: draft.jitter)
-                            }
-                            Spacer()
-                        }
-                        .padding(6)
+        if let initial = state.draftConfig {
+            let draft = Binding(
+                get: { state.draftConfig ?? initial },
+                set: { if state.draftConfig != nil { state.draftConfig = $0 } }
+            )
+            Form {
+                Section(state.t("buttons.global_filters")) {
+                    Toggle(state.t("buttons.slamclick"), isOn: draft.slamclick)
+                    if draft.wrappedValue.gen == 2 {
+                        Toggle(state.t("buttons.multiclick"), isOn: draft.multiclick)
+                    } else {
+                        Toggle(state.t("buttons.jitter"), isOn: draft.jitter)
                     }
+                }
 
-                    GroupBox(state.t("buttons.list_group")) {
-                        VStack(spacing: 6) {
-                            ForEach(0..<draft.wrappedValue.buttons.count, id: \.self) { i in
-                                let btn = draft.wrappedValue.buttons[i]
-                                HStack {
-                                    Text(btn.name(language: state.language))
-                                        .font(.subheadline)
-                                        .frame(width: 100, alignment: .leading)
-                                    Text(btn.mappingSummary(language: state.language))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                    if i < 5 {
-                                        Picker("", selection: Binding(
-                                            get: { draft.wrappedValue.buttons[i].filter },
-                                            set: { draft.wrappedValue.buttons[i].filter = $0 }
-                                        )) {
-                                            ForEach(filterOptions, id: \.0) { pair in
-                                                Text(pair.1).tag(pair.0)
-                                            }
-                                        }
-                                        .accessibilityLabel(btn.name(language: state.language))
-                                        .frame(width: 112)
-                                    } else {
-                                        Text("—")
-                                            .font(.caption)
-                                            .foregroundStyle(.tertiary)
-                                            .frame(width: 112)
+                Section {
+                    ForEach(0..<draft.wrappedValue.buttons.count, id: \.self) { i in
+                        let btn = draft.wrappedValue.buttons[i]
+                        LabeledContent {
+                            if i < 5 {
+                                Picker(btn.name(language: state.language), selection: Binding(
+                                    get: { draft.wrappedValue.buttons[i].filter },
+                                    set: { draft.wrappedValue.buttons[i].filter = $0 }
+                                )) {
+                                    ForEach(filterOptions, id: \.0) { pair in
+                                        Text(pair.1).tag(pair.0)
                                     }
                                 }
-                                if i < draft.wrappedValue.buttons.count - 1 {
-                                    Divider()
-                                }
+                                .labelsHidden()
+                                .fixedSize()
+                                .accessibilityLabel(btn.name(language: state.language))
+                            } else {
+                                Text("—")
+                                    .foregroundStyle(.tertiary)
+                            }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(btn.name(language: state.language))
+                                Text(btn.mappingSummary(language: state.language))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
                         }
-                        .padding(6)
                     }
-
+                } header: {
+                    Text(state.t("buttons.list_group"))
+                } footer: {
                     Text(state.t("buttons.remap_note"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                .padding(16)
-            } else {
-                Text(state.t("sensor.empty_title"))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 300)
             }
+            .formStyle(.grouped)
+            .scrollBounceBehavior(.basedOnSize)
+        } else {
+            emptyConfigView(state: state)
         }
     }
 }
@@ -850,73 +851,67 @@ private struct PowerSettingsTab: View {
     @ObservedObject var state: AppState
 
     var body: some View {
-        ScrollView {
-            if let initial = state.draftConfig {
-                let draft = Binding(
-                    get: { state.draftConfig ?? initial },
-                    set: { if state.draftConfig != nil { state.draftConfig = $0 } }
-                )
-                VStack(alignment: .leading, spacing: 14) {
-                    GroupBox(state.t("power.saving_group")) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Toggle(state.t("power.saving_enable"), isOn: draft.powerSaving.enabled)
-                            HStack {
-                                Text(state.t("power.inactive_after"))
-                                Slider(value: Binding(
-                                    get: { Double(draft.wrappedValue.powerSaving.minutes) },
-                                    set: { draft.wrappedValue.powerSaving.minutes = Int($0.rounded()) }
-                                ), in: 1...120, step: 1)
-                                Text("\(draft.wrappedValue.powerSaving.minutes) \(state.t("status.min"))")
-                                    .monospacedDigit()
-                                    .frame(width: 68, alignment: .trailing)
-                            }
-                            .disabled(!draft.wrappedValue.powerSaving.enabled)
+        if let initial = state.draftConfig {
+            let draft = Binding(
+                get: { state.draftConfig ?? initial },
+                set: { if state.draftConfig != nil { state.draftConfig = $0 } }
+            )
+            Form {
+                Section(state.t("power.saving_group")) {
+                    Toggle(state.t("power.saving_enable"), isOn: draft.powerSaving.enabled)
+                    LabeledContent(state.t("power.inactive_after")) {
+                        HStack(spacing: 10) {
+                            Slider(value: Binding(
+                                get: { Double(draft.wrappedValue.powerSaving.minutes) },
+                                set: { draft.wrappedValue.powerSaving.minutes = Int($0.rounded()) }
+                            ), in: 1...120)
+                            Text("\(draft.wrappedValue.powerSaving.minutes) \(state.t("status.min"))")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 58, alignment: .trailing)
                         }
-                        .padding(6)
-                    }
-
-                    GroupBox(state.t("power.deep_group")) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Toggle(state.t("power.deep_enable"), isOn: draft.deepSleep.enabled)
-                            HStack {
-                                Text(state.t("power.inactive_after"))
-                                Slider(value: Binding(
-                                    get: { Double(draft.wrappedValue.deepSleep.minutes) },
-                                    set: { draft.wrappedValue.deepSleep.minutes = Int($0.rounded()) }
-                                ), in: 1...120, step: 1)
-                                Text("\(draft.wrappedValue.deepSleep.minutes) \(state.t("status.min"))")
-                                    .monospacedDigit()
-                                    .frame(width: 68, alignment: .trailing)
-                            }
-                            .disabled(!draft.wrappedValue.deepSleep.enabled)
-                        }
-                        .padding(6)
-                    }
-
-                    GroupBox(state.t("power.notify_group")) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Toggle(state.t("power.notify_enable"), isOn: $state.notifyLowBattery)
-                            HStack {
-                                Text(state.t("power.notify_threshold"))
-                                Slider(value: Binding(
-                                    get: { Double(state.lowBatteryThreshold) },
-                                    set: { state.lowBatteryThreshold = Int($0.rounded()) }
-                                ), in: 10...30, step: 5)
-                                Text("\(state.lowBatteryThreshold)%")
-                                    .monospacedDigit()
-                                    .frame(width: 44, alignment: .trailing)
-                            }
-                            .disabled(!state.notifyLowBattery)
-                        }
-                        .padding(6)
+                        .disabled(!draft.wrappedValue.powerSaving.enabled)
                     }
                 }
-                .padding(16)
-            } else {
-                Text(state.t("sensor.empty_title"))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 300)
+
+                Section(state.t("power.deep_group")) {
+                    Toggle(state.t("power.deep_enable"), isOn: draft.deepSleep.enabled)
+                    LabeledContent(state.t("power.inactive_after")) {
+                        HStack(spacing: 10) {
+                            Slider(value: Binding(
+                                get: { Double(draft.wrappedValue.deepSleep.minutes) },
+                                set: { draft.wrappedValue.deepSleep.minutes = Int($0.rounded()) }
+                            ), in: 1...120)
+                            Text("\(draft.wrappedValue.deepSleep.minutes) \(state.t("status.min"))")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 58, alignment: .trailing)
+                        }
+                        .disabled(!draft.wrappedValue.deepSleep.enabled)
+                    }
+                }
+
+                Section(state.t("power.notify_group")) {
+                    Toggle(state.t("power.notify_enable"), isOn: $state.notifyLowBattery)
+                    LabeledContent(state.t("power.notify_threshold")) {
+                        HStack(spacing: 10) {
+                            Slider(value: Binding(
+                                get: { Double(state.lowBatteryThreshold) },
+                                set: { state.lowBatteryThreshold = Int(($0 / 5.0).rounded() * 5.0) }
+                            ), in: 10...30)
+                            Text("\(state.lowBatteryThreshold)%")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 58, alignment: .trailing)
+                        }
+                        .disabled(!state.notifyLowBattery)
+                    }
+                }
             }
+            .formStyle(.grouped)
+            .scrollBounceBehavior(.basedOnSize)
+        } else {
+            emptyConfigView(state: state)
         }
     }
 }
@@ -925,129 +920,103 @@ private struct DeviceSettingsTab: View {
     @ObservedObject var state: AppState
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                GroupBox(state.t("device.info_group")) {
-                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
-                        GridRow {
-                            Text(state.t("device.model")).foregroundStyle(.secondary)
-                            Text(state.lastIdentity?.name ?? "—")
-                        }
-                        GridRow {
-                            Text(state.t("device.usb_id")).foregroundStyle(.secondary)
-                            Text(state.lastIdentity.map { String(format: "0x%04X:0x%04X", EndgameGearModel.vendorID, $0.usbPID) } ?? "—")
-                                .monospaced()
-                        }
-                        GridRow {
-                            Text(state.t("device.mouse_pid")).foregroundStyle(.secondary)
-                            Text(state.lastIdentity.map { String(format: "0x%04X (gen %d)", $0.mousePID, $0.gen) } ?? "—")
-                                .monospaced()
-                        }
-                        GridRow {
-                            Text(state.t("device.mouse_fw")).foregroundStyle(.secondary)
-                            Text(state.lastIdentity?.mouseFW ?? "—")
-                        }
-                        GridRow {
-                            Text(state.t("device.dongle_fw")).foregroundStyle(.secondary)
-                            Text(state.lastIdentity?.dongleFW ?? "—")
-                        }
-                        GridRow {
-                            Text(state.t("device.permission")).foregroundStyle(.secondary)
-                            Text(EndgameHIDReader.hasListenEventPermission() ? state.t("perm.granted") : state.t("perm.denied"))
-                                .foregroundStyle(EndgameHIDReader.hasListenEventPermission() ? .green : .red)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(6)
+        let hasPermission = EndgameHIDReader.hasListenEventPermission()
+        Form {
+            Section(state.t("device.info_group")) {
+                LabeledContent(state.t("device.model")) {
+                    Text(state.lastIdentity?.name ?? "—")
+                        .textSelection(.enabled)
                 }
-
-                GroupBox(state.t("device.app_group")) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text(state.t("device.language"))
-                            Picker("", selection: $state.language) {
-                                ForEach(AppLanguage.allCases) { lang in
-                                    Text(lang.displayName).tag(lang)
-                                }
-                            }
-                            .frame(width: 170)
-                            Spacer()
-                        }
-                        HStack {
-                            Text(state.t("device.poll_interval"))
-                            Picker("", selection: $state.pollInterval) {
-                                Text("30 \(state.t("device.sec"))").tag(30.0)
-                                Text("1 \(state.t("status.min"))").tag(60.0)
-                                Text("2 \(state.t("status.min"))").tag(120.0)
-                                Text("5 \(state.t("status.min"))").tag(300.0)
-                            }
-                            .frame(width: 120)
-                            Spacer()
-                        }
-                        Toggle(state.t("device.launch_login"), isOn: Binding(
-                            get: { state.launchAtLogin },
-                            set: { state.toggleLaunchAtLogin($0) }
-                        ))
-                    }
-                    .padding(6)
+                LabeledContent(state.t("device.usb_id")) {
+                    Text(state.lastIdentity.map { String(format: "0x%04X:0x%04X", EndgameGearModel.vendorID, $0.usbPID) } ?? "—")
+                        .monospaced()
+                        .textSelection(.enabled)
                 }
-
-                GroupBox(state.t("device.tools_group")) {
-                    VStack(spacing: 8) {
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                            Button {
-                                state.exportBackupNow()
-                            } label: {
-                                Text(state.t("device.export_backup"))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
-                                    .frame(maxWidth: .infinity)
-                            }
-                            .disabled(state.liveConfig == nil)
-
-                            Button {
-                                state.openBackupsFolder()
-                            } label: {
-                                Text(state.t("device.open_backups"))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
-                                    .frame(maxWidth: .infinity)
-                            }
-
-                            Button {
-                                state.copyDiagnostics()
-                            } label: {
-                                Text(state.t("device.copy_diag"))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
-                                    .frame(maxWidth: .infinity)
-                            }
-                        }
-
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                            Button {
-                                state.openWebConfigurator()
-                            } label: {
-                                Text(state.t("device.open_web"))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
-                                    .frame(maxWidth: .infinity)
-                            }
-
-                            Button {
-                                state.openInputMonitoring()
-                            } label: {
-                                Text(state.t("device.open_perm"))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
-                                    .frame(maxWidth: .infinity)
-                            }
-                        }
-                    }
-                    .padding(6)
+                LabeledContent(state.t("device.mouse_pid")) {
+                    Text(state.lastIdentity.map { String(format: "0x%04X (gen %d)", $0.mousePID, $0.gen) } ?? "—")
+                        .monospaced()
+                        .textSelection(.enabled)
+                }
+                LabeledContent(state.t("device.mouse_fw")) {
+                    Text(state.lastIdentity?.mouseFW ?? "—")
+                        .monospacedDigit()
+                        .textSelection(.enabled)
+                }
+                LabeledContent(state.t("device.dongle_fw")) {
+                    Text(state.lastIdentity?.dongleFW ?? "—")
+                        .monospacedDigit()
+                        .textSelection(.enabled)
+                }
+                LabeledContent(state.t("device.permission")) {
+                    Text(hasPermission ? state.t("perm.granted") : state.t("perm.denied"))
+                        .foregroundStyle(hasPermission ? .green : .red)
                 }
             }
-            .padding(16)
+
+            Section(state.t("device.app_group")) {
+                Picker(state.t("device.language"), selection: $state.language) {
+                    ForEach(AppLanguage.allCases) { lang in
+                        Text(lang.displayName).tag(lang)
+                    }
+                }
+                Picker(state.t("device.poll_interval"), selection: $state.pollInterval) {
+                    Text("30 \(state.t("device.sec"))").tag(30.0)
+                    Text("1 \(state.t("status.min"))").tag(60.0)
+                    Text("2 \(state.t("status.min"))").tag(120.0)
+                    Text("5 \(state.t("status.min"))").tag(300.0)
+                }
+                Toggle(state.t("device.launch_login"), isOn: Binding(
+                    get: { state.launchAtLogin },
+                    set: { state.toggleLaunchAtLogin($0) }
+                ))
+            }
+
+            Section(state.t("device.tools_group")) {
+                LabeledContent(state.t("device.backups_label")) {
+                    HStack(spacing: 8) {
+                        Button(state.t("device.export_backup")) {
+                            state.exportBackupNow()
+                        }
+                        .disabled(state.liveConfig == nil)
+                        Button(state.t("device.open_backups")) {
+                            state.openBackupsFolder()
+                        }
+                    }
+                }
+                LabeledContent(state.t("device.diag_label")) {
+                    Button(state.t("device.copy_diag")) {
+                        state.copyDiagnostics()
+                    }
+                }
+                LabeledContent(state.t("device.links_label")) {
+                    HStack(spacing: 8) {
+                        Button(state.t("device.open_web")) {
+                            state.openWebConfigurator()
+                        }
+                        Button(state.t("device.open_perm")) {
+                            state.openInputMonitoring()
+                        }
+                    }
+                }
+            }
         }
+        .formStyle(.grouped)
+        .scrollBounceBehavior(.basedOnSize)
     }
+}
+
+@MainActor
+private func emptyConfigView(state: AppState) -> some View {
+    VStack(spacing: 10) {
+        Image(systemName: "computermouse")
+            .font(.system(size: 36))
+            .foregroundStyle(.secondary)
+        Text(state.t("sensor.empty_title"))
+            .font(.headline)
+        Text(state.t("sensor.empty_body"))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .padding(24)
 }
