@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/Strikysha/egg-mac-control/actions/workflows/ci.yml/badge.svg)](https://github.com/Strikysha/egg-mac-control/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Strikysha/egg-mac-control)](https://github.com/Strikysha/egg-mac-control/releases)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Strikysha/egg-mac-control/badge)](https://scorecard.dev/viewer/?uri=github.com/Strikysha/egg-mac-control)
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)](https://github.com/Strikysha/egg-mac-control)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
