@@ -164,8 +164,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         case .buttons: base = 648
         case .power: base = 616
         case .device: base = 808
+        case .about: base = 470
         }
-        return base + (state.banner != nil ? 44 : 0)
+        return base + ((tab != .about && state.banner != nil) ? 44 : 0)
     }
 
     private func fitSettingsWindowHeight(for tab: SettingsTab, animated: Bool) {
@@ -183,8 +184,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             }
             findFormDoc(contentView)
 
-            let footerHeight: CGFloat = 52
-            let bannerHeight: CGFloat = self.state.banner != nil ? 44 : 0
+            let footerHeight: CGFloat = (tab == .about) ? 0 : 52
+            let bannerHeight: CGFloat = (tab != .about && self.state.banner != nil) ? 44 : 0
             let measured = formDocHeight > 100
                 ? (ceil(formDocHeight) + footerHeight + bannerHeight + 16)
                 : self.fallbackContentHeight(for: tab)
@@ -413,6 +414,10 @@ private func runSelfTest() -> Int32 {
     } else {
         expect(false, "BackupFile JSON round-trip")
     }
+    expect(AppState.isNewerVersion("v1.0.2", than: "1.0.1"), "semver newer patch")
+    expect(AppState.isNewerVersion("1.1.0", than: "1.0.9"), "semver newer minor")
+    expect(!AppState.isNewerVersion("v1.0.1", than: "1.0.1"), "semver equal")
+    expect(!AppState.isNewerVersion("1.0.0", than: "1.0.1"), "semver older")
 
     // 9. Sleep timer edge cases + disabled minutes preservation + editability
     expect(SleepTimer.decode(0x80).enabled == false && SleepTimer.decode(0x80).encodedByte == 0x80, "sleep timer off")

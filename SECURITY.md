@@ -4,7 +4,7 @@
 
 EggControl talks locally to Endgame Gear 4K wireless mice over USB HID. It has:
 
-- **No** network calls, analytics, or telemetry.
+- **No** background network calls, analytics, or telemetry (the optional `Check for Updates` button in `About` queries GitHub Releases only when clicked).
 - **No** firmware flashing or bootloader commands.
 - **No** access to mouse pointer interfaces (`UsagePage 0x01 / Usage 0x02`) — it opens **only** the vendor configuration collection (`0xFF01 / 0x0002`).
 - **Mandatory fail-closed backups** before every configuration write (`0x14` / `0x15`) or hardware factory reset (`0x13`).

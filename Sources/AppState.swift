@@ -6,6 +6,11 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 private let kWebConfigURL = "https://janlhin.github.io/Endgame_Gear_Web_Configurator/"
+private let kRepoURL = "https://github.com/Strikysha/egg-mac-control"
+private let kReleasesURL = "https://github.com/Strikysha/egg-mac-control/releases"
+private let kIssuesURL = "https://github.com/Strikysha/egg-mac-control/issues/new/choose"
+private let kSponsorsURL = "https://github.com/sponsors/Strikysha"
+private let kLatestReleaseAPIURL = "https://api.github.com/repos/Strikysha/egg-mac-control/releases/latest"
 private let kIntervalKey = "pollIntervalSeconds"
 private let kNotifyLowKey = "notifyLowBattery"
 private let kLowThresholdKey = "lowBatteryThreshold"
@@ -67,6 +72,17 @@ final class AppState: ObservableObject {
     @Published var lastBackupURL: URL?
     @Published var selectedSettingsTab: Int = 0
     @Published var activeInfoKey: String?
+    @Published var isCheckingUpdates = false
+    @Published var updateCheckMessage: String?
+    @Published var latestAvailableVersion: String?
+
+    var appVersion: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
+    }
+
+    var appBuild: String {
+        (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "1"
+    }
 
     @Published var language: AppLanguage {
         didSet {
@@ -583,9 +599,71 @@ final class AppState: ObservableObject {
     }
 
     func openWebConfigurator() {
-        if let url = URL(string: kWebConfigURL) {
+        openExternalURL(kWebConfigURL)
+    }
+
+    func openRepoURL() { openExternalURL(kRepoURL) }
+    func openReleasesURL() { openExternalURL(kReleasesURL) }
+    func openIssuesURL() { openExternalURL(kIssuesURL) }
+    func openSponsorsURL() { openExternalURL(kSponsorsURL) }
+
+    private func openExternalURL(_ raw: String) {
+        if let url = URL(string: raw) {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    nonisolated static func isNewerVersion(_ candidate: String, than current: String) -> Bool {
+        let parse: (String) -> [Int] = { str in
+            let cleaned = str.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "^v", with: "", options: .regularExpression)
+            return cleaned.split(separator: ".").map { Int($0.prefix { $0.isNumber }) ?? 0 }
+        }
+        let a = parse(candidate)
+        let b = parse(current)
+        for i in 0..<max(a.count, b.count) {
+            let av = i < a.count ? a[i] : 0
+            let bv = i < b.count ? b[i] : 0
+            if av != bv { return av > bv }
+        }
+        return false
+    }
+
+    func checkForUpdates() {
+        guard !isCheckingUpdates, let url = URL(string: kLatestReleaseAPIURL) else { return }
+        isCheckingUpdates = true
+        updateCheckMessage = nil
+        latestAvailableVersion = nil
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 10
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        req.setValue("EggControl/\(appVersion)", forHTTPHeaderField: "User-Agent")
+
+        URLSession.shared.dataTask(with: req) { [weak self] data, response, error in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isCheckingUpdates = false
+                if let error {
+                    self.updateCheckMessage = "\(self.t("update.failed")) \(error.localizedDescription)"
+                    return
+                }
+                if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+                    self.updateCheckMessage = "\(self.t("update.failed")) (HTTP \(http.statusCode))"
+                    return
+                }
+                guard let data,
+                      let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let tag = obj["tag_name"] as? String else {
+                    self.updateCheckMessage = self.t("update.failed")
+                    return
+                }
+                if Self.isNewerVersion(tag, than: self.appVersion) {
+                    self.latestAvailableVersion = tag
+                    self.updateCheckMessage = "\(self.t("update.available")) \(tag)"
+                } else {
+                    self.updateCheckMessage = self.t("update.up_to_date")
+                }
+            }
+        }.resume()
     }
 
     func openBackupsFolder() {

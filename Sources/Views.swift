@@ -528,7 +528,7 @@ struct PopoverView: View {
 // MARK: - Settings Window (Native macOS HIG grouped Forms + NSToolbar tabs)
 
 enum SettingsTab: Int, CaseIterable, Identifiable {
-    case sensor = 0, buttons = 1, power = 2, device = 3
+    case sensor = 0, buttons = 1, power = 2, device = 3, about = 4
     var id: Int { rawValue }
 
     var toolbarIdentifier: String {
@@ -537,6 +537,7 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
         case .buttons: return "tab.buttons"
         case .power: return "tab.power"
         case .device: return "tab.device"
+        case .about: return "tab.about"
         }
     }
 
@@ -546,6 +547,7 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
         case .buttons: return "tab.buttons"
         case .power: return "tab.power"
         case .device: return "tab.device"
+        case .about: return "tab.about"
         }
     }
 
@@ -555,6 +557,7 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
         case .buttons: return "computermouse"
         case .power: return "bolt.fill"
         case .device: return "gearshape"
+        case .about: return "info.circle"
         }
     }
 }
@@ -578,62 +581,66 @@ struct SettingsWindowView: View {
                     PowerSettingsTab(state: state)
                 case .device:
                     DeviceSettingsTab(state: state)
+                case .about:
+                    AboutSettingsTab(state: state)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            if let banner = state.banner {
-                BannerStrip(banner: banner, language: state.language)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 10)
+            if selectedTab != .about {
+                if let banner = state.banner {
+                    BannerStrip(banner: banner, language: state.language)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 10)
+                }
+
+                Divider()
+                HStack(spacing: 10) {
+                    if state.hasPendingChanges {
+                        Text(state.t("footer.unsaved"))
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .lineLimit(1)
+                    } else if let id = state.lastIdentity, !id.verifiedWrite {
+                        Text(state.t("footer.read_only"))
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .lineLimit(1)
+                    } else {
+                        Text(state.t("footer.auto_backup"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    if state.isApplying {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+
+                    Button(state.t("footer.refresh_mouse")) {
+                        state.refresh(includeConfig: true)
+                    }
+                    .disabled(state.isBusy || state.isApplying)
+
+                    Button(state.t("footer.reset")) {
+                        state.resetDraft()
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    .disabled(!state.hasPendingChanges || state.isApplying)
+
+                    Button(state.t("footer.save")) {
+                        state.applyDraft()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!state.hasPendingChanges || !state.canWrite)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
             }
-
-            Divider()
-            HStack(spacing: 10) {
-                if state.hasPendingChanges {
-                    Text(state.t("footer.unsaved"))
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                        .lineLimit(1)
-                } else if let id = state.lastIdentity, !id.verifiedWrite {
-                    Text(state.t("footer.read_only"))
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                        .lineLimit(1)
-                } else {
-                    Text(state.t("footer.auto_backup"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: 8)
-
-                if state.isApplying {
-                    ProgressView()
-                        .controlSize(.small)
-                }
-
-                Button(state.t("footer.refresh_mouse")) {
-                    state.refresh(includeConfig: true)
-                }
-                .disabled(state.isBusy || state.isApplying)
-
-                Button(state.t("footer.reset")) {
-                    state.resetDraft()
-                }
-                .keyboardShortcut(.cancelAction)
-                .disabled(!state.hasPendingChanges || state.isApplying)
-
-                Button(state.t("footer.save")) {
-                    state.applyDraft()
-                }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(!state.hasPendingChanges || !state.canWrite)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
         }
         .frame(minWidth: 700)
     }
@@ -1262,6 +1269,103 @@ private struct DeviceSettingsTab: View {
                 } label: {
                     InfoLabel(state: state, titleKey: "device.links_label", infoKey: "help.links")
                 }
+            }
+        }
+        .formStyle(.grouped)
+        .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
+private struct AboutSettingsTab: View {
+    @ObservedObject var state: AppState
+
+    var body: some View {
+        Form {
+            Section {
+                HStack(spacing: 16) {
+                    if let icon = NSApp.applicationIconImage {
+                        Image(nsImage: icon)
+                            .resizable()
+                            .frame(width: 64, height: 64)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("EggControl")
+                            .font(.title2.weight(.semibold))
+                        Text("\(state.t("about.version")) \(state.appVersion) (\(state.appBuild))")
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                        Text(state.t("about.tagline"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+                .padding(.vertical, 6)
+            }
+
+            Section(state.t("about.links_group")) {
+                LabeledContent(state.t("about.updates_label")) {
+                    HStack(spacing: 8) {
+                        if state.isCheckingUpdates {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else if let msg = state.updateCheckMessage {
+                            Text(msg)
+                                .font(.caption)
+                                .foregroundStyle(state.latestAvailableVersion != nil ? .green : .secondary)
+                                .lineLimit(1)
+                        }
+                        if state.latestAvailableVersion != nil {
+                            Button(state.t("about.open_releases")) {
+                                state.openReleasesURL()
+                            }
+                        }
+                        Button(state.t("about.check_updates")) {
+                            state.checkForUpdates()
+                        }
+                        .disabled(state.isCheckingUpdates)
+                    }
+                }
+                LabeledContent(state.t("about.repo_label")) {
+                    HStack(spacing: 8) {
+                        Button(state.t("about.open_github")) {
+                            state.openRepoURL()
+                        }
+                        Button(state.t("about.open_releases")) {
+                            state.openReleasesURL()
+                        }
+                    }
+                }
+                LabeledContent(state.t("about.feedback_label")) {
+                    Button(state.t("about.report_issue")) {
+                        state.openIssuesURL()
+                    }
+                }
+            }
+
+            Section {
+                LabeledContent {
+                    Button {
+                        state.openSponsorsURL()
+                    } label: {
+                        Label(state.t("about.sponsor_button"), systemImage: "heart.fill")
+                    }
+                    .tint(.pink)
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(state.t("about.support_title"))
+                        Text(state.t("about.support_note"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                Text(state.t("about.support_group"))
+            } footer: {
+                Text(state.t("about.disclaimer"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

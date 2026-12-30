@@ -259,7 +259,27 @@ enum L10n {
         "banner.reset_ok": "Factory reset complete",
         "banner.pair_sent": "Pair command sent — waiting for mouse…",
         "banner.pair_default_ok": "Default pairing command sent",
-        "banner.pair_data_ok": "Pair data copied:"
+        "banner.pair_data_ok": "Pair data copied:",
+
+        "tab.about": "About",
+        "about.version": "Version",
+        "about.tagline": "Battery monitor and configurator for Endgame Gear 4K wireless mice.",
+        "about.links_group": "Links & Updates",
+        "about.updates_label": "Updates",
+        "about.check_updates": "Check for Updates",
+        "about.repo_label": "Repository",
+        "about.open_github": "GitHub",
+        "about.open_releases": "Releases…",
+        "about.feedback_label": "Feedback",
+        "about.report_issue": "Report Issue…",
+        "about.support_group": "Support",
+        "about.support_title": "Support EggControl",
+        "about.support_note": "Free and open source. Sponsorship helps cover testing hardware and ongoing maintenance.",
+        "about.sponsor_button": "GitHub Sponsors…",
+        "about.disclaimer": "MIT License · Independent project, not affiliated with Endgame Gear / Pro Gamersware GmbH.",
+        "update.up_to_date": "You are up to date",
+        "update.available": "Update available:",
+        "update.failed": "Update check failed"
     ]
 
     static let russian: [String: String] = [
@@ -479,7 +499,27 @@ enum L10n {
         "banner.reset_ok": "Заводской сброс выполнен",
         "banner.pair_sent": "Команда сопряжения отправлена — жду мышь…",
         "banner.pair_default_ok": "Команда сопряжения по умолчанию отправлена",
-        "banner.pair_data_ok": "Данные пары скопированы:"
+        "banner.pair_data_ok": "Данные пары скопированы:",
+
+        "tab.about": "О программе",
+        "about.version": "Версия",
+        "about.tagline": "Монитор заряда и конфигуратор беспроводных мышей Endgame Gear 4K.",
+        "about.links_group": "Ссылки и обновления",
+        "about.updates_label": "Обновления",
+        "about.check_updates": "Проверить обновления",
+        "about.repo_label": "Репозиторий",
+        "about.open_github": "GitHub",
+        "about.open_releases": "Релизы…",
+        "about.feedback_label": "Обратная связь",
+        "about.report_issue": "Сообщить об ошибке…",
+        "about.support_group": "Поддержка",
+        "about.support_title": "Поддержать EggControl",
+        "about.support_note": "Бесплатный проект с открытым кодом. Поддержка помогает развивать и тестировать приложение.",
+        "about.sponsor_button": "GitHub Sponsors…",
+        "about.disclaimer": "Лицензия MIT · Независимый проект, не связан с Endgame Gear / Pro Gamersware GmbH.",
+        "update.up_to_date": "У вас последняя версия",
+        "update.available": "Доступно обновление:",
+        "update.failed": "Не удалось проверить"
     ]
 
     static let german: [String: String] = [
@@ -687,7 +727,27 @@ enum L10n {
         "banner.reset_ok": "Werksreset abgeschlossen",
         "banner.pair_sent": "Kopplung gesendet — warte auf Maus…",
         "banner.pair_default_ok": "Standard-Kopplung gesendet",
-        "banner.pair_data_ok": "Kopplungsdaten kopiert:"
+        "banner.pair_data_ok": "Kopplungsdaten kopiert:",
+
+        "tab.about": "Über",
+        "about.version": "Version",
+        "about.tagline": "Akkumonitor und Konfigurator für kabellose Endgame Gear 4K-Mäuse.",
+        "about.links_group": "Links & Updates",
+        "about.updates_label": "Updates",
+        "about.check_updates": "Nach Updates suchen",
+        "about.repo_label": "Repository",
+        "about.open_github": "GitHub",
+        "about.open_releases": "Releases…",
+        "about.feedback_label": "Feedback",
+        "about.report_issue": "Problem melden…",
+        "about.support_group": "Unterstützung",
+        "about.support_title": "EggControl unterstützen",
+        "about.support_note": "Kostenlos und Open Source. Sponsoring hilft bei Tests und Weiterentwicklung.",
+        "about.sponsor_button": "GitHub Sponsors…",
+        "about.disclaimer": "MIT-Lizenz · Unabhängiges Projekt, nicht mit Endgame Gear / Pro Gamersware GmbH verbunden.",
+        "update.up_to_date": "Sie sind auf dem neuesten Stand",
+        "update.available": "Update verfügbar:",
+        "update.failed": "Prüfung fehlgeschlagen"
     ]
 
     static let spanish: [String: String] = [
@@ -895,7 +955,27 @@ enum L10n {
         "banner.reset_ok": "Reinicio de fábrica completado",
         "banner.pair_sent": "Comando de emparejamiento enviado…",
         "banner.pair_default_ok": "Par por defecto enviado",
-        "banner.pair_data_ok": "Datos copiados:"
+        "banner.pair_data_ok": "Datos copiados:",
+
+        "tab.about": "Acerca de",
+        "about.version": "Versión",
+        "about.tagline": "Monitor de batería y configurador para ratones inalámbricos Endgame Gear 4K.",
+        "about.links_group": "Enlaces y actualizaciones",
+        "about.updates_label": "Actualizaciones",
+        "about.check_updates": "Buscar actualizaciones",
+        "about.repo_label": "Repositorio",
+        "about.open_github": "GitHub",
+        "about.open_releases": "Versiones…",
+        "about.feedback_label": "Comentarios",
+        "about.report_issue": "Informar error…",
+        "about.support_group": "Apoyo",
+        "about.support_title": "Apoyar EggControl",
+        "about.support_note": "Gratuito y de código abierto. El patrocinio ayuda con pruebas y mantenimiento.",
+        "about.sponsor_button": "GitHub Sponsors…",
+        "about.disclaimer": "Licencia MIT · Proyecto independiente, no afiliado a Endgame Gear / Pro Gamersware GmbH.",
+        "update.up_to_date": "Tienes la última versión",
+        "update.available": "Actualización disponible:",
+        "update.failed": "Error al comprobar"
     ]
 
     static let french: [String: String] = [
@@ -1103,7 +1183,27 @@ enum L10n {
         "banner.reset_ok": "Réinitialisation terminée",
         "banner.pair_sent": "Commande d'appairage envoyée…",
         "banner.pair_default_ok": "Appairage par défaut envoyé",
-        "banner.pair_data_ok": "Données copiées :"
+        "banner.pair_data_ok": "Données copiées :",
+
+        "tab.about": "À propos",
+        "about.version": "Version",
+        "about.tagline": "Moniteur de batterie et configurateur pour souris sans fil Endgame Gear 4K.",
+        "about.links_group": "Liens et mises à jour",
+        "about.updates_label": "Mises à jour",
+        "about.check_updates": "Rechercher des mises à jour",
+        "about.repo_label": "Dépôt",
+        "about.open_github": "GitHub",
+        "about.open_releases": "Versions…",
+        "about.feedback_label": "Retours",
+        "about.report_issue": "Signaler un bug…",
+        "about.support_group": "Soutien",
+        "about.support_title": "Soutenir EggControl",
+        "about.support_note": "Gratuit et open source. Le sponsoring aide au matériel de test et à la maintenance.",
+        "about.sponsor_button": "GitHub Sponsors…",
+        "about.disclaimer": "Licence MIT · Projet indépendant, non affilié à Endgame Gear / Pro Gamersware GmbH.",
+        "update.up_to_date": "Vous êtes à jour",
+        "update.available": "Mise à jour disponible :",
+        "update.failed": "Échec de vérification"
     ]
 
     static let japanese: [String: String] = [
@@ -1311,7 +1411,27 @@ enum L10n {
         "banner.reset_ok": "工場出荷リセット完了",
         "banner.pair_sent": "ペアリングコマンド送信 — 待機中…",
         "banner.pair_default_ok": "標準ペアコマンド送信完了",
-        "banner.pair_data_ok": "ペア情報をコピー:"
+        "banner.pair_data_ok": "ペア情報をコピー:",
+
+        "tab.about": "このアプリについて",
+        "about.version": "バージョン",
+        "about.tagline": "Endgame Gear 4K ワイヤレスマウス用バッテリー監視・設定アプリ。",
+        "about.links_group": "リンクと更新",
+        "about.updates_label": "アップデート",
+        "about.check_updates": "アップデートを確認",
+        "about.repo_label": "リポジトリ",
+        "about.open_github": "GitHub",
+        "about.open_releases": "リリース…",
+        "about.feedback_label": "フィードバック",
+        "about.report_issue": "不具合を報告…",
+        "about.support_group": "支援",
+        "about.support_title": "EggControl を支援",
+        "about.support_note": "無料のオープンソースです。スポンサー支援は検証機材や継続開発に役立ちます。",
+        "about.sponsor_button": "GitHub Sponsors…",
+        "about.disclaimer": "MIT ライセンス · 非公式の独立プロジェクト（Endgame Gear / Pro Gamersware GmbH とは無関係）。",
+        "update.up_to_date": "最新バージョンです",
+        "update.available": "更新があります:",
+        "update.failed": "確認に失敗しました"
     ]
 
     static let chineseSimplified: [String: String] = [
@@ -1519,7 +1639,27 @@ enum L10n {
         "banner.reset_ok": "恢复出厂完成",
         "banner.pair_sent": "已发送配对命令 — 等待鼠标…",
         "banner.pair_default_ok": "已发送默认配对命令",
-        "banner.pair_data_ok": "配对数据已复制："
+        "banner.pair_data_ok": "配对数据已复制：",
+
+        "tab.about": "关于",
+        "about.version": "版本",
+        "about.tagline": "Endgame Gear 4K 无线鼠标电量监控与配置工具。",
+        "about.links_group": "链接与更新",
+        "about.updates_label": "更新",
+        "about.check_updates": "检查更新",
+        "about.repo_label": "仓库",
+        "about.open_github": "GitHub",
+        "about.open_releases": "发布页…",
+        "about.feedback_label": "反馈",
+        "about.report_issue": "报告问题…",
+        "about.support_group": "支持",
+        "about.support_title": "支持 EggControl",
+        "about.support_note": "免费且开源。赞助有助于购置测试硬件与持续维护。",
+        "about.sponsor_button": "GitHub Sponsors…",
+        "about.disclaimer": "MIT 许可证 · 独立开源项目，与 Endgame Gear / Pro Gamersware GmbH 无关。",
+        "update.up_to_date": "已是最新版本",
+        "update.available": "发现新版本：",
+        "update.failed": "检查更新失败"
     ]
 
     static let allTables: [AppLanguage: [String: String]] = [
