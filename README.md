@@ -1,5 +1,10 @@
 # EggControl
 
+[![CI](https://github.com/Strikysha/egg-mac-control/actions/workflows/ci.yml/badge.svg)](https://github.com/Strikysha/egg-mac-control/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Strikysha/egg-mac-control)](https://github.com/Strikysha/egg-mac-control/releases)
+[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)](https://github.com/Strikysha/egg-mac-control)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 Native macOS menu bar battery monitor and configurator for **Endgame Gear 4K wireless mice** (Swift + SwiftUI + IOKit, zero external dependencies).
 
 > **Disclaimer:** EggControl is an independent, unofficial open-source project and is not affiliated with or endorsed by Endgame Gear / Pro Gamersware GmbH.
@@ -46,7 +51,27 @@ If you test another 4K model, please open a [Hardware compatibility report](http
   5. Re-reads `0x12` and verifies every modified field.
 - Ignores stale dongle buffers when the mouse is asleep (`0x08` / `0x11`).
 
-## Build & Install
+## Install
+
+### Option 1: Pre-built Release (recommended)
+
+Download `EggControl-vX.Y.Z-universal.zip` (and optional `.sha256`) from [GitHub Releases](https://github.com/Strikysha/egg-mac-control/releases), unzip, and move `EggControl.app` into `/Applications`.
+
+```bash
+shasum -a 256 -c EggControl-vX.Y.Z-universal.zip.sha256
+```
+
+### Option 2: Homebrew Tap (template included)
+
+A ready-to-publish Cask formula lives at [packaging/homebrew/eggcontrol.rb](packaging/homebrew/eggcontrol.rb). Once copied to a `Strikysha/homebrew-tap` repository (under `Casks/eggcontrol.rb` with the release SHA256), users can install with:
+
+```bash
+brew install --cask strikysha/tap/eggcontrol
+```
+
+> Official `homebrew-cask` requires Apple notarization; a personal tap is the recommended Homebrew distribution path for ad-hoc signed releases.
+
+### Option 3: Build from Source
 
 Requires macOS 14+ and Xcode Command Line Tools (`swiftc`).
 
@@ -91,6 +116,12 @@ make audit          # shellcheck, actionlint, swiftlint (if installed), build + 
 rm -rf /Applications/EggControl.app
 rm -rf ~/Library/Application\ Support/EggControl
 ```
+
+## Contributing & Security
+
+- See [CONTRIBUTING.md](CONTRIBUTING.md) for architecture notes, safety rules, translation parity checks, and PR workflow.
+- See [SECURITY.md](SECURITY.md) for the HID threat model, checksum verification, and private vulnerability reporting.
+- See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Credits & References
 
