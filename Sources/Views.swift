@@ -550,17 +550,20 @@ struct SettingsWindowView: View {
                     Text(state.t("footer.unsaved"))
                         .font(.caption)
                         .foregroundStyle(.orange)
+                        .lineLimit(1)
                 } else if let id = state.lastIdentity, !id.verifiedWrite {
                     Text(state.t("footer.read_only"))
                         .font(.caption)
                         .foregroundStyle(.orange)
+                        .lineLimit(1)
                 } else {
                     Text(state.t("footer.auto_backup"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
 
-                Spacer()
+                Spacer(minLength: 8)
 
                 if state.isApplying {
                     ProgressView()
@@ -588,7 +591,7 @@ struct SettingsWindowView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
-        .frame(minWidth: 620, idealWidth: 640, minHeight: 540, idealHeight: 680)
+        .frame(minWidth: 660)
     }
 }
 
@@ -666,9 +669,11 @@ private struct SensorSettingsTab: View {
                                         }
                                     }
                                 ), format: .number)
+                                .labelsHidden()
                                 .textFieldStyle(.roundedBorder)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 78)
+                                .accessibilityLabel("CPI \(i + 1) X")
                                 .disabled(!enabled)
 
                                 Stepper("", value: Binding(
@@ -690,9 +695,11 @@ private struct SensorSettingsTab: View {
                                         draft.wrappedValue.cpi[i].y = MouseConfig.clampCPI(val, gen: gen)
                                     }
                                 ), format: .number)
+                                .labelsHidden()
                                 .textFieldStyle(.roundedBorder)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 78)
+                                .accessibilityLabel("CPI \(i + 1) Y")
                                 .disabled(!enabled || !xyOn)
 
                                 Stepper("", value: Binding(
@@ -823,11 +830,15 @@ private struct ButtonsSettingsTab: View {
                                     .foregroundStyle(.tertiary)
                             }
                         } label: {
+                            let btnName = btn.name(language: state.language)
+                            let mapping = btn.mappingSummary(language: state.language)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(btn.name(language: state.language))
-                                Text(btn.mappingSummary(language: state.language))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                Text(btnName)
+                                if mapping != btnName {
+                                    Text("→ \(mapping)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }

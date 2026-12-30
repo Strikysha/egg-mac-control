@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     private var popoverHosting: NSHostingController<PopoverView>?
     private var settingsWindow: NSWindow?
     private var settingsToolbar: NSToolbar?
+    private var lastFittedTab: Int = -1
+    private var lastFittedBannerPresent: Bool = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let hosting = NSHostingController(rootView: PopoverView(state: state))
@@ -119,31 +121,94 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             state.refresh(includeConfig: true)
             return
         }
+        let defaultWidth: CGFloat = 680
+        let initialTab = SettingsTab(rawValue: state.selectedSettingsTab) ?? .sensor
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 640, height: 680),
+            contentRect: NSRect(x: 0, y: 0, width: defaultWidth, height: fallbackContentHeight(for: initialTab)),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
-        window.minSize = NSSize(width: 620, height: 540)
-        window.title = state.t("app.settings_title")
+        window.minSize = NSSize(width: 660, height: 420)
+        window.title = state.t(initialTab.titleKey)
         window.toolbarStyle = .preference
 
         let toolbar = NSToolbar(identifier: "EggControlSettingsToolbar")
         toolbar.delegate = self
         toolbar.displayMode = .iconAndLabel
         toolbar.allowsUserCustomization = false
-        toolbar.selectedItemIdentifier = NSToolbarItem.Identifier((SettingsTab(rawValue: state.selectedSettingsTab) ?? .sensor).toolbarIdentifier)
+        toolbar.selectedItemIdentifier = NSToolbarItem.Identifier(initialTab.toolbarIdentifier)
         window.toolbar = toolbar
         settingsToolbar = toolbar
 
+        let hosting = NSHostingController(rootView: SettingsWindowView(state: state))
+        // Prevent NSHostingController from shrinking the NSWindow down to minSize on mount.
+        hosting.sizingOptions = []
+        window.contentViewController = hosting
+        window.setContentSize(NSSize(width: defaultWidth, height: fallbackContentHeight(for: initialTab)))
         window.center()
         window.isReleasedWhenClosed = false
-        window.contentViewController = NSHostingController(rootView: SettingsWindowView(state: state))
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow = window
+        lastFittedTab = initialTab.rawValue
+        lastFittedBannerPresent = state.banner != nil
+        fitSettingsWindowHeight(for: initialTab, animated: false)
         state.refresh(includeConfig: true)
+    }
+
+    private func fallbackContentHeight(for tab: SettingsTab) -> CGFloat {
+        let base: CGFloat
+        switch tab {
+        case .sensor: base = 696
+        case .buttons: base = 640
+        case .power: base = 468
+        case .device: base = 698
+        }
+        return base + (state.banner != nil ? 44 : 0)
+    }
+
+    private func fitSettingsWindowHeight(for tab: SettingsTab, animated: Bool) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let window = self.settingsWindow, let contentView = window.contentView else { return }
+            contentView.layoutSubtreeIfNeeded()
+
+            var formDocHeight: CGFloat = 0
+            func findFormDoc(_ view: NSView) {
+                if let sv = view as? NSScrollView, let dv = sv.documentView {
+                    dv.layoutSubtreeIfNeeded()
+                    formDocHeight = max(formDocHeight, dv.frame.height)
+                }
+                for sub in view.subviews { findFormDoc(sub) }
+            }
+            findFormDoc(contentView)
+
+            let footerHeight: CGFloat = 52
+            let bannerHeight: CGFloat = self.state.banner != nil ? 44 : 0
+            let measured = formDocHeight > 100
+                ? (ceil(formDocHeight) + footerHeight + bannerHeight + 16)
+                : self.fallbackContentHeight(for: tab)
+
+            let chromeHeight = window.frame.height - window.contentLayoutRect.height
+            let maxContentHeight: CGFloat
+            if let screen = window.screen ?? NSScreen.main {
+                maxContentHeight = max(420, screen.visibleFrame.height - chromeHeight - 24)
+            } else {
+                maxContentHeight = 820
+            }
+            let targetContentHeight = min(max(420, measured), maxContentHeight)
+            let targetWidth = max(660, window.contentLayoutRect.width)
+
+            var frame = window.frame
+            let targetFrameHeight = targetContentHeight + chromeHeight
+            let deltaH = targetFrameHeight - frame.height
+            guard abs(deltaH) > 2 || abs(targetWidth - window.contentLayoutRect.width) > 2 else { return }
+            // Keep the window's top edge anchored when switching tabs.
+            frame.origin.y -= deltaH
+            frame.size.height = targetFrameHeight
+            frame.size.width = max(660, frame.size.width)
+            window.setFrame(frame, display: true, animate: animated)
+        }
     }
 
     private func refreshSettingsChrome() {
@@ -157,6 +222,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
                     item.label = state.t(matched.titleKey)
                 }
             }
+        }
+        let bannerPresent = state.banner != nil
+        if lastFittedTab != tab.rawValue || lastFittedBannerPresent != bannerPresent {
+            let tabChanged = lastFittedTab != tab.rawValue
+            lastFittedTab = tab.rawValue
+            lastFittedBannerPresent = bannerPresent
+            fitSettingsWindowHeight(for: tab, animated: tabChanged)
         }
     }
 
