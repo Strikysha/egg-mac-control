@@ -7,11 +7,11 @@ Native macOS menu bar battery monitor and configurator for **Endgame Gear 4K wir
 ## Features
 
 - **Menu bar popover:** live battery percentage, voltage (`V`), color-coded bar, connection badge (`2.4 GHz` / `Wired ⚡` / `Asleep`), mouse & dongle firmware versions, one-click **Polling Rate** (`1K / 2K / 4K / 1K Eco / 125`), **CPI stage** selector (`1–4`), `Motion Sync`, `Glass Mode`, `Angle Snap`, and `Ripple`.
-- **4-tab Settings window:**
-  - **Sensor:** 1–4 CPI stages (independent X/Y, 10 CPI step on v2 / 50 on v1), polling rate, LOD (`0.7–1.7 mm`, or `1.0 / 2.0 mm` in Glass Mode), Motion Sync, Angle Snapping, Ripple Control, Glass Mode, Force Max Sensor FPS, Disable LED on Lift-Off.
+- **4-tab native macOS Settings window** (`NSToolbar` preference tabs, grouped `Form`s, localized `ⓘ` explanations for every setting):
+  - **Sensor:** 1–4 CPI stages (independent X/Y, 10 CPI step on v2 / 50 on v1), polling rate, LOD (`0.7–1.7 mm`, or `1.0 / 2.0 mm` in Glass Mode), Motion Sync, Angle Snapping, Ripple Control, Glass Mode, Force Max Sensor FPS, Sensor Angle Tuning (`-127°…+127°` on v2), Disable LED on Lift-Off (matched to official v1.02 inverted polarity: `0x00` = disabled, `0x01` = enabled).
   - **Buttons & Filters:** view all 8 button mappings, toggle global `Slamclick` / `Multiclick` (or `Motion Jitter` on v1), configure per-button click filters (`0–25 ms`, `GX Safe`, `GX Speed`) for buttons 1–5.
-  - **Power:** Power Saving timer (`1–120 min` / off), Deep Sleep timer (`1–120 min` / off), low battery macOS notification threshold (`10–30%`).
-  - **Device:** model, VID:PID, firmware versions, Input Monitoring status, background poll interval (`30 s – 5 min`), launch at login (`SMAppService`), language selector, JSON backup export, diagnostics copy, link to Web Configurator.
+  - **Power:** Quick Profiles (`Office 1000 Hz Eco` / `125 Hz Max Battery` one-click apply, plus `Factory Defaults` / `FPS` / `MOBA` / `Drawing` draft presets), Power Saving timer (`1–120 min` / off), Deep Sleep timer (`1–120 min` / off), low battery macOS notification threshold (`10–30%`).
+  - **Device:** model, VID:PID, firmware versions, Input Monitoring status, background poll interval (`30 s – 5 min`), launch at login (`SMAppService`), language selector, JSON backup export/import (PID-checked, preserves button mappings), dongle pairing (`0x70` / `0x71` / `0x72`), guarded factory reset (`0x13` with auto-backup and double confirmation), diagnostics copy, link to Web Configurator.
 - **Built-in languages:** System (Auto), English, Русский, Deutsch, Español, Français, 日本語, 中文 (简体).
 
 ## Hardware Compatibility
@@ -36,12 +36,13 @@ If you test another 4K model, please open a [Hardware compatibility report](http
 ## Safety Design
 
 - Opens **only** the vendor HID collection (`UsagePage 0xFF01 / Usage 0x0002`); never opens the pointer interface (`0x01 / 0x02`).
-- Strictly **no** firmware flashing, bootloader access, factory reset (`0x13`), or button remapping (`0x16`).
+- Strictly **no** firmware flashing, bootloader access, or button remapping (`0x16`).
+- Hardware factory reset (`0x13`) requires a `verifiedWrite` model, a mandatory fail-closed JSON backup, and double confirmation.
 - Before every write:
   1. Verifies mouse identity (`0x0E` with `VID == 0x3367` stale-buffer guard) and write-verified flag.
   2. Reads a fresh `0x12` 1024-byte configuration blob.
   3. Saves a timestamped JSON + raw hex backup to `~/Library/Application Support/EggControl/backups/`.
-  4. Sends **only** changed blocks (`0x14` sensor / `0x15` power; both if `Glass Mode` changes), preserving unknown bytes (`unk7`, `angleTuneRaw`) verbatim.
+  4. Sends **only** changed blocks (`0x14` sensor / `0x15` power; both if `Glass Mode` changes), preserving unknown bytes (`unk7`, and `angleTuneRaw` on gen 1) verbatim.
   5. Re-reads `0x12` and verifies every modified field.
 - Ignores stale dongle buffers when the mouse is asleep (`0x08` / `0x11`).
 
