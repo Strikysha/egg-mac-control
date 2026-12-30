@@ -26,7 +26,7 @@ Native macOS menu bar battery monitor and configurator for **Endgame Gear 4K wir
   - **Power:** Quick Profiles (`Office 1000 Hz Eco` / `125 Hz Max Battery` one-click apply, plus `Factory Defaults` / `FPS` / `MOBA` / `Drawing` draft presets), Power Saving timer (`1–120 min` / off), Deep Sleep timer (`1–120 min` / off), low battery macOS notification threshold (`10–30%`).
   - **Device:** model, VID:PID, firmware versions, Input Monitoring status, background poll interval (`30 s – 5 min`), launch at login (`SMAppService`), language selector, JSON backup export/import (PID-checked, preserves button mappings), dongle pairing (`0x70` / `0x71` / `0x72`), guarded factory reset (`0x13` with auto-backup and double confirmation), diagnostics copy, link to Web Configurator.
   - **About:** app icon, version/build, manual `Check for Updates` (`github.com/.../releases/latest` redirect, no API rate limit), repository/releases/issues links, and GitHub Sponsors link.
-- **Built-in languages:** System (Auto), English, Русский, Deutsch, Español, Français, 日本語, 中文 (简体).
+- **Built-in languages:** System (Auto), Deutsch, English, Español, Français, Polski, Русский, 한국어, 日本語, 中文 (简体).
 
 ## Hardware Compatibility
 

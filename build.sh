@@ -65,7 +65,7 @@ SIGN_IDENTITY="${EGG_SIGN_IDENTITY:-}"
 if [[ -z "${SIGN_IDENTITY}" ]]; then
   IDENTITIES="$(security find-identity -v -p codesigning 2>/dev/null || true)"
   for candidate in "EggControl Local Signing" "XM2wBatteryTray Local Signing"; do
-    if grep -qF "${candidate}" <<< "${IDENTITIES}"; then
+    if grep -qF "\"${candidate}\"" <<< "${IDENTITIES}"; then
       SIGN_IDENTITY="${candidate}"
       break
     fi

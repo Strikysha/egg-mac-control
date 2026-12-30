@@ -132,6 +132,8 @@ final class AppState: ObservableObject {
     private var timer: Timer?
     private var stateEpoch: Int = 0
     private var pendingConfigRefresh: Bool = false
+    private var pendingDiscardDraft: Bool = false
+    private var pendingShowBanner: Bool = false
     private var sleepObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
     private var bannerDismissWorkItem: DispatchWorkItem?
@@ -252,6 +254,8 @@ final class AppState: ObservableObject {
     func refresh(includeConfig: Bool, discardDraft: Bool = false, showSuccessBanner: Bool = false) {
         if isBusy || isApplying {
             if includeConfig { pendingConfigRefresh = true }
+            if discardDraft { pendingDiscardDraft = true }
+            if showSuccessBanner { pendingShowBanner = true }
             return
         }
         let wantConfig = includeConfig || !hasLoadedConfigOnce
@@ -266,18 +270,19 @@ final class AppState: ObservableObject {
                 if epoch == self.stateEpoch {
                     self.handlePollOutcome(outcome, requestedConfig: wantConfig, discardDraft: discardDraft, showSuccessBanner: showSuccessBanner)
                 }
-                if self.pendingConfigRefresh && !self.isApplying {
-                    self.pendingConfigRefresh = false
-                    self.refresh(includeConfig: true)
-                }
+                self.drainPendingRefreshIfIdle()
             }
         }
     }
 
     private func drainPendingRefreshIfIdle() {
         guard pendingConfigRefresh, !isBusy, !isApplying else { return }
+        let discard = pendingDiscardDraft
+        let showBanner = pendingShowBanner
         pendingConfigRefresh = false
-        refresh(includeConfig: true)
+        pendingDiscardDraft = false
+        pendingShowBanner = false
+        refresh(includeConfig: true, discardDraft: discard, showSuccessBanner: showBanner)
     }
 
     func refreshFromMouseWithConfirm() {
@@ -348,14 +353,8 @@ final class AppState: ObservableObject {
             }
         case .asleep(let id, let bat):
             isAsleep = true
-            if let id {
-                if lastIdentity?.mousePID != id.mousePID || lastIdentity?.usbPID != id.usbPID {
-                    lastBattery = nil
-                    draftConfig = nil
-                    liveConfig = nil
-                    hasLoadedConfigOnce = false
-                    setBanner(nil)
-                }
+            // Preserve existing lastIdentity/liveConfig/draftConfig across sleep so unsaved edits aren't lost.
+            if let id, lastIdentity == nil {
                 lastIdentity = id
             }
             if let bat { lastBattery = bat }
@@ -365,9 +364,8 @@ final class AppState: ObservableObject {
         case .disconnected:
             isDisconnected = true
             lastBattery = nil
-            liveConfig = nil
-            draftConfig = nil
-            hasLoadedConfigOnce = false
+            // Keep draftConfig/liveConfig on brief disconnects (e.g. cable swap or wake re-enumeration);
+            // only clear them when a subsequent snapshot confirms a different identity.
             setBanner(nil)
         case .error(let msg):
             lastError = msg
@@ -512,7 +510,7 @@ final class AppState: ObservableObject {
                     self.banner = StatusBanner(kind: .error, key: err.l10nKey)
                 } else {
                     self.setBanner(StatusBanner(kind: .ok, key: "banner.reset_ok"))
-                    self.refresh(includeConfig: true)
+                    self.refresh(includeConfig: true, discardDraft: true)
                 }
                 self.onStatusAppearanceChanged?()
             }
@@ -725,7 +723,7 @@ final class AppState: ObservableObject {
         guard let marker = location.range(of: "/releases/tag/") else { return nil }
         let rest = String(location[marker.upperBound...])
         let tag = rest.split(whereSeparator: { $0 == "/" || $0 == "?" || $0 == "#" }).first.map(String.init)
-        guard let tag, !tag.isEmpty else { return nil }
+        guard let tag, tag.range(of: #"^v\d+\.\d+\.\d+$"#, options: .regularExpression) != nil else { return nil }
         return tag
     }
 
@@ -754,9 +752,10 @@ final class AppState: ObservableObject {
                     self.updateCheckMessage = self.t("update.failed")
                     return
                 }
-                let rawTag = Self.parseReleaseTag(fromLocation: http.value(forHTTPHeaderField: "Location"))
-                    ?? Self.parseReleaseTag(fromLocation: http.url?.absoluteString)
-                guard let tag = rawTag else {
+                guard (301...302).contains(http.statusCode),
+                      let loc = http.value(forHTTPHeaderField: "Location"),
+                      loc.hasPrefix("https://github.com/Strikysha/egg-mac-control/releases/tag/"),
+                      let tag = Self.parseReleaseTag(fromLocation: loc) else {
                     self.updateCheckMessage = "\(self.t("update.failed")) (HTTP \(http.statusCode))"
                     return
                 }

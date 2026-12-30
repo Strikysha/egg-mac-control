@@ -93,16 +93,8 @@ final class EndgameHIDReader: @unchecked Sendable {
                 let probeOK = sendProbe(device, target: EndgameGearModel.probeTargetMouse, debugLog: debugLog)
                     || sendProbe(device, target: EndgameGearModel.probeTargetAlt, debugLog: debugLog)
                 if !probeOK {
-                    lastAsleepIdentity = MouseIdentity(
-                        usbPID: usbPID,
-                        mousePID: usbPID,
-                        name: "XM2w 4k v2",
-                        gen: 2,
-                        verifiedWrite: false,
-                        isWired: false,
-                        mouseFW: nil,
-                        dongleFW: nil
-                    )
+                    // Do not fabricate a placeholder model/gen identity when the mouse is asleep.
+                    lastAsleepIdentity = nil
                     continue
                 }
             }
@@ -348,7 +340,17 @@ final class EndgameHIDReader: @unchecked Sendable {
 
     func saveBackup(blob: [UInt8], config: MouseConfig, identity: MouseIdentity) -> URL? {
         do {
-            try FileManager.default.createDirectory(at: Self.backupsDirectory, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: Self.backupsDirectory,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
+            var st = stat()
+            guard lstat(Self.backupsDirectory.path, &st) == 0,
+                  (st.st_mode & S_IFMT) == S_IFDIR else {
+                NSLog("EggControl backup dir is not a regular directory")
+                return nil
+            }
             let fmt = ISO8601DateFormatter()
             fmt.formatOptions = [.withFullDate, .withTime, .withDashSeparatorInDate, .withFractionalSeconds]
             let stamp = fmt.string(from: Date()).replacingOccurrences(of: ":", with: "-")
@@ -367,6 +369,7 @@ final class EndgameHIDReader: @unchecked Sendable {
             enc.outputFormatting = [.prettyPrinted, .sortedKeys]
             let data = try enc.encode(payload)
             try data.write(to: url, options: .withoutOverwriting)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
             return url
         } catch {
             NSLog("EggControl backup failed: \(error.localizedDescription)")
