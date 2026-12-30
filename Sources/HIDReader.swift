@@ -245,7 +245,9 @@ final class EndgameHIDReader: @unchecked Sendable {
 
             // Preserve pass-through fields and unknown flag/timer bits from the freshest blob.
             desired.unk7 = preConfig.unk7
-            desired.angleTuneRaw = preConfig.angleTuneRaw
+            if preConfig.gen != 2 {
+                desired.angleTuneRaw = preConfig.angleTuneRaw
+            }
             desired.rawFlags = preConfig.rawFlags
             desired.powerSaving.rawByte = (desired.powerSaving.enabled == preConfig.powerSaving.enabled && desired.powerSaving.minutes == preConfig.powerSaving.minutes) ? preConfig.powerSaving.rawByte : nil
             desired.deepSleep.rawByte = (desired.deepSleep.enabled == preConfig.deepSleep.enabled && desired.deepSleep.minutes == preConfig.deepSleep.minutes) ? preConfig.deepSleep.rawByte : nil
@@ -346,15 +348,6 @@ final class EndgameHIDReader: @unchecked Sendable {
             let stamp = fmt.string(from: Date()).replacingOccurrences(of: ":", with: "-")
             let shortID = String(UUID().uuidString.prefix(6)).lowercased()
             let url = Self.backupsDirectory.appendingPathComponent("egg-backup-\(stamp)-\(shortID).json")
-
-            struct BackupFile: Codable {
-                let createdAt: String
-                let model: String
-                let mousePID: String
-                let mouseFW: String?
-                let rawBlobHex: String
-                let config: MouseConfig
-            }
 
             let payload = BackupFile(
                 createdAt: ISO8601DateFormatter().string(from: Date()),
@@ -495,6 +488,110 @@ final class EndgameHIDReader: @unchecked Sendable {
         case ok
         case asleep
         case failed
+    }
+
+    struct ResetOutcome {
+        let backupURL: URL?
+        let outcome: PollOutcome?
+        let error: ApplyError?
+    }
+
+    func factoryReset(debugLog: ((String) -> Void)? = nil) -> ResetOutcome {
+        lock.lock()
+        defer { lock.unlock() }
+        let candidates = findCandidates()
+        guard !candidates.isEmpty else {
+            return ResetOutcome(backupURL: nil, outcome: nil, error: .deviceMissing)
+        }
+        for (device, usbPID) in candidates {
+            let wired = EndgameGearModel.isWired(pid: usbPID)
+            let openRC = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))
+            if openRC == kIOReturnNotPermitted {
+                return ResetOutcome(backupURL: nil, outcome: nil, error: .noPermission)
+            }
+            if openRC != kIOReturnSuccess { continue }
+            defer { IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
+
+            if !wired {
+                let ok = sendProbe(device, target: EndgameGearModel.probeTargetMouse, debugLog: debugLog)
+                    || sendProbe(device, target: EndgameGearModel.probeTargetAlt, debugLog: debugLog)
+                if !ok { return ResetOutcome(backupURL: nil, outcome: nil, error: .mouseAsleep) }
+            }
+
+            guard let infoRaw = transactCmd(device, cmd: EndgameGearModel.cmdMouseInfo, wait: Self.infoWait, debugLog: debugLog),
+                  case .ok(let mPID, let name, let gen, let verified, let fw) = ConfigCodec.parseMouseInfo(infoRaw) else {
+                return ResetOutcome(backupURL: nil, outcome: nil, error: .identityFailed)
+            }
+            guard verified else {
+                return ResetOutcome(backupURL: nil, outcome: nil, error: .unverifiedModel)
+            }
+            let identity = MouseIdentity(usbPID: usbPID, mousePID: mPID, name: name, gen: gen, verifiedWrite: verified, isWired: wired, mouseFW: fw, dongleFW: nil)
+
+            // Mandatory fail-closed backup before hardware factory reset (0x13).
+            guard let preBlob = readBlob(device, debugLog: debugLog),
+                  let preConfig = ConfigCodec.parseBlob(preBlob, gen: gen) else {
+                return ResetOutcome(backupURL: nil, outcome: nil, error: .preReadFailed)
+            }
+            guard let backupURL = saveBackup(blob: preBlob, config: preConfig, identity: identity) else {
+                return ResetOutcome(backupURL: nil, outcome: nil, error: .backupFailed)
+            }
+            debugLog?("pre-reset backup saved: \(backupURL.path)")
+
+            let packet = EndgameGearModel.makeCommand(cmd: EndgameGearModel.cmdFactoryReset, target: EndgameGearModel.targetDefault)
+            guard setFeatureReport(device, packet: packet) == kIOReturnSuccess else {
+                return ResetOutcome(backupURL: backupURL, outcome: nil, error: .writePowerFailed)
+            }
+            Thread.sleep(forTimeInterval: wired ? 1.2 : 1.6)
+            _ = getFeatureReport(device, reportID: EndgameGearModel.reportIDCmd, length: EndgameGearModel.reportSizeCmd)
+            return ResetOutcome(backupURL: backupURL, outcome: nil, error: nil)
+        }
+        return ResetOutcome(backupURL: nil, outcome: nil, error: .openFailed)
+    }
+
+    func pairDongle(defaultMode: Bool, debugLog: ((String) -> Void)? = nil) -> ApplyError? {
+        lock.lock()
+        defer { lock.unlock() }
+        let candidates = findCandidates()
+        guard !candidates.isEmpty else { return .deviceMissing }
+        for (device, _) in candidates {
+            let openRC = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))
+            if openRC == kIOReturnNotPermitted { return .noPermission }
+            if openRC != kIOReturnSuccess { continue }
+            defer { IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
+
+            let cmd = defaultMode ? EndgameGearModel.cmdPairDefault : EndgameGearModel.cmdPairDongle
+            let packet = EndgameGearModel.makeCommand(cmd: cmd, target: EndgameGearModel.targetDefault)
+            guard setFeatureReport(device, packet: packet) == kIOReturnSuccess else {
+                return .noResponse
+            }
+            Thread.sleep(forTimeInterval: 0.30)
+            _ = getFeatureReport(device, reportID: EndgameGearModel.reportIDCmd, length: EndgameGearModel.reportSizeCmd)
+            debugLog?(String(format: "pair cmd 0x%02X sent", cmd))
+            return nil
+        }
+        return .openFailed
+    }
+
+    func getPairData(debugLog: ((String) -> Void)? = nil) -> Result<String, ApplyError> {
+        lock.lock()
+        defer { lock.unlock() }
+        let candidates = findCandidates()
+        guard !candidates.isEmpty else { return .failure(.deviceMissing) }
+        for (device, _) in candidates {
+            let openRC = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))
+            if openRC == kIOReturnNotPermitted { return .failure(.noPermission) }
+            if openRC != kIOReturnSuccess { continue }
+            defer { IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
+
+            guard let resp = transactCmd(device, cmd: EndgameGearModel.cmdGetPairData, target: EndgameGearModel.targetDefault, wait: 0.35, debugLog: debugLog),
+                  resp.count >= 32, resp[1] == EndgameGearModel.statusOK else {
+                return .failure(.noResponse)
+            }
+            let slice = Array(resp[16..<32])
+            let hex = EndgameGearModel.hex(slice, limit: 16).uppercased()
+            return .success(hex)
+        }
+        return .failure(.openFailed)
     }
 
     private func transactWrite(_ device: IOHIDDevice, cmd: UInt8, payload: [UInt8], lenByte: UInt8, debugLog: ((String) -> Void)?) -> WriteStatus {

@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import Foundation
 import ServiceManagement
+import UniformTypeIdentifiers
 import UserNotifications
 
 private let kWebConfigURL = "https://janlhin.github.io/Endgame_Gear_Web_Configurator/"
@@ -315,30 +316,153 @@ final class AppState: ObservableObject {
             return
         }
         let wired = lastIdentity?.isWired ?? false
+        let preset: ConfigPreset = (pollingRate == .hz125Office) ? .office125 : .officeEco
         var updated = live
-        if !wired {
-            updated.polling = pollingRate
-        }
-        updated.motionSync = false
-        updated.angleSnap = false
-        updated.ripple = false
-        if updated.gen == 2 {
-            updated.glass = false
-            updated.maxFps = false
-        }
-        // Raw wire byte 0x08 is inverted: false (0x00) disables the LED on lift-off.
-        updated.ledLiftoff = false
-        updated.slamclick = true
-        updated.powerSaving.enabled = true
-        updated.powerSaving.minutes = 1
-        updated.deepSleep.enabled = true
-        updated.deepSleep.minutes = 3
-        updated.sanitizeForGen()
+        preset.apply(to: &updated, wired: wired)
         if wired && updated == live {
             setBanner(StatusBanner(kind: .info, key: "preset.wired_note"))
             return
         }
         apply(baseline: live, desired: updated)
+    }
+
+    func applyPresetToDraft(_ preset: ConfigPreset) {
+        guard var draft = draftConfig else {
+            setBanner(StatusBanner(kind: .warn, key: "banner.load_first"))
+            return
+        }
+        preset.apply(to: &draft, wired: lastIdentity?.isWired ?? false)
+        draftConfig = draft
+        setBanner(StatusBanner(kind: .info, key: "preset.loaded_draft", suffix: "(\(t(preset.titleKey)))"), autoDismissSeconds: 5.0)
+        onStatusAppearanceChanged?()
+    }
+
+    func importBackupFromDisk() {
+        guard let identity = lastIdentity, let currentDraft = draftConfig else {
+            setBanner(StatusBanner(kind: .warn, key: "banner.load_first"))
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = EndgameHIDReader.backupsDirectory
+        panel.message = t("device.import_prompt")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let data = try Data(contentsOf: url)
+            let backup = try JSONDecoder().decode(BackupFile.self, from: data)
+            let expectedPID = String(format: "0x%04X", identity.mousePID)
+            guard backup.mousePID.caseInsensitiveCompare(expectedPID) == .orderedSame else {
+                banner = StatusBanner(kind: .error, key: "banner.import_pid_mismatch", suffix: "(\(backup.mousePID) ≠ \(expectedPID))")
+                return
+            }
+            var imported = backup.config
+            imported.gen = identity.gen
+            // Preserve current button mappings (0x16 stays locked/read-only); restore filters only.
+            var mergedButtons = currentDraft.buttons
+            for i in 0..<min(5, min(mergedButtons.count, imported.buttons.count)) {
+                mergedButtons[i].filter = imported.buttons[i].filter
+            }
+            imported.buttons = mergedButtons
+            if identity.isWired {
+                imported.polling = currentDraft.polling
+            }
+            imported.sanitizeForGen()
+            draftConfig = imported
+            setBanner(StatusBanner(kind: .info, key: "banner.import_ok", suffix: url.lastPathComponent), autoDismissSeconds: 6.0)
+            onStatusAppearanceChanged?()
+        } catch {
+            banner = StatusBanner(kind: .error, key: "banner.import_failed", suffix: error.localizedDescription)
+        }
+    }
+
+    func factoryResetWithConfirm() {
+        guard canWrite else { return }
+        let first = NSAlert()
+        first.alertStyle = .critical
+        first.messageText = t("reset.confirm1_title")
+        first.informativeText = t("reset.confirm1_body")
+        first.addButton(withTitle: t("reset.cancel"))
+        first.addButton(withTitle: t("reset.continue"))
+        guard first.runModal() == .alertSecondButtonReturn else { return }
+
+        let second = NSAlert()
+        second.alertStyle = .critical
+        second.messageText = t("reset.confirm2_title")
+        second.informativeText = t("reset.confirm2_body")
+        second.addButton(withTitle: t("reset.cancel"))
+        second.addButton(withTitle: t("reset.action"))
+        guard second.runModal() == .alertSecondButtonReturn else { return }
+
+        isApplying = true
+        banner = StatusBanner(kind: .info, key: "banner.resetting")
+        let readerRef = reader
+        queue.async { [weak self] in
+            let res = readerRef.factoryReset()
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isApplying = false
+                if let url = res.backupURL { self.lastBackupURL = url }
+                if let err = res.error {
+                    self.banner = StatusBanner(kind: .error, key: err.l10nKey)
+                } else {
+                    self.setBanner(StatusBanner(kind: .ok, key: "banner.reset_ok"))
+                    self.refresh(includeConfig: true)
+                }
+                self.onStatusAppearanceChanged?()
+            }
+        }
+    }
+
+    func pairDongleWithConfirm(defaultMode: Bool) {
+        guard !isBusy && !isApplying else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = t(defaultMode ? "pair.default_title" : "pair.dongle_title")
+        alert.informativeText = t(defaultMode ? "pair.default_body" : "pair.dongle_body")
+        alert.addButton(withTitle: t("reset.cancel"))
+        alert.addButton(withTitle: t(defaultMode ? "device.pair_default" : "device.pair_dongle"))
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+
+        isApplying = true
+        let readerRef = reader
+        queue.async { [weak self] in
+            let err = readerRef.pairDongle(defaultMode: defaultMode)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isApplying = false
+                if let err {
+                    self.banner = StatusBanner(kind: .error, key: err.l10nKey)
+                } else {
+                    self.setBanner(StatusBanner(kind: .ok, key: defaultMode ? "banner.pair_default_ok" : "banner.pair_sent"), autoDismissSeconds: 6.0)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+                        self?.refresh(includeConfig: true)
+                    }
+                }
+            }
+        }
+    }
+
+    func readPairData() {
+        guard !isBusy && !isApplying else { return }
+        isBusy = true
+        let readerRef = reader
+        queue.async { [weak self] in
+            let res = readerRef.getPairData()
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isBusy = false
+                switch res {
+                case .success(let hex):
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(hex, forType: .string)
+                    self.setBanner(StatusBanner(kind: .ok, key: "banner.pair_data_ok", suffix: hex), autoDismissSeconds: 8.0)
+                case .failure(let err):
+                    self.banner = StatusBanner(kind: .error, key: err.l10nKey)
+                }
+            }
+        }
     }
 
     private func setBanner(_ newBanner: StatusBanner?, autoDismissSeconds: TimeInterval? = nil) {

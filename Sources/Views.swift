@@ -855,6 +855,29 @@ private struct SensorSettingsTab: View {
                         } label: {
                             InfoLabel(state: state, titleKey: "sensor.max_fps", infoKey: "help.max_fps")
                         }
+
+                        LabeledContent {
+                            HStack(spacing: 6) {
+                                TextField("°", value: Binding(
+                                    get: { draft.wrappedValue.angleTuneDegrees },
+                                    set: { draft.wrappedValue.angleTuneDegrees = $0 }
+                                ), format: .number)
+                                .labelsHidden()
+                                .textFieldStyle(.roundedBorder)
+                                .multilineTextAlignment(.trailing)
+                                .frame(width: 60)
+                                .accessibilityLabel(state.t("sensor.angle_tune"))
+                                Stepper("", value: Binding(
+                                    get: { draft.wrappedValue.angleTuneDegrees },
+                                    set: { draft.wrappedValue.angleTuneDegrees = $0 }
+                                ), in: -127...127, step: 1)
+                                .labelsHidden()
+                                Text("°")
+                                    .foregroundStyle(.secondary)
+                            }
+                        } label: {
+                            InfoLabel(state: state, titleKey: "sensor.angle_tune", infoKey: "help.angle_tune")
+                        }
                     }
 
                     LabeledContent {
@@ -1007,6 +1030,20 @@ private struct PowerSettingsTab: View {
                         }
                     } label: {
                         InfoLabel(state: state, titleKey: "preset.office_label", infoKey: "help.preset_office")
+                    }
+
+                    LabeledContent {
+                        Menu(state.t("preset.load_menu")) {
+                            Button(state.t("preset.defaults")) { state.applyPresetToDraft(.defaults) }
+                            Divider()
+                            Button(state.t("preset.fps")) { state.applyPresetToDraft(.fps) }
+                            Button(state.t("preset.moba")) { state.applyPresetToDraft(.moba) }
+                            Button(state.t("preset.drawing")) { state.applyPresetToDraft(.drawing) }
+                        }
+                        .fixedSize()
+                        .disabled(state.draftConfig == nil)
+                    } label: {
+                        InfoLabel(state: state, titleKey: "preset.load_label", infoKey: "help.preset_load")
                     }
                 }
 
@@ -1169,12 +1206,42 @@ private struct DeviceSettingsTab: View {
                             state.exportBackupNow()
                         }
                         .disabled(state.liveConfig == nil)
+                        Button(state.t("device.import_backup")) {
+                            state.importBackupFromDisk()
+                        }
+                        .disabled(state.draftConfig == nil)
                         Button(state.t("device.open_backups")) {
                             state.openBackupsFolder()
                         }
                     }
                 } label: {
                     InfoLabel(state: state, titleKey: "device.backups_label", infoKey: "help.backups")
+                }
+                LabeledContent {
+                    HStack(spacing: 8) {
+                        Button(state.t("device.pair_dongle")) {
+                            state.pairDongleWithConfirm(defaultMode: false)
+                        }
+                        .disabled(state.isPermissionDenied || state.isDisconnected || state.isBusy || state.isApplying)
+                        Button(state.t("device.pair_default")) {
+                            state.pairDongleWithConfirm(defaultMode: true)
+                        }
+                        .disabled(state.isPermissionDenied || state.isDisconnected || state.isBusy || state.isApplying)
+                        Button(state.t("device.pair_data")) {
+                            state.readPairData()
+                        }
+                        .disabled(state.isPermissionDenied || state.isDisconnected || state.isBusy || state.isApplying)
+                    }
+                } label: {
+                    InfoLabel(state: state, titleKey: "device.pairing_label", infoKey: "help.pairing")
+                }
+                LabeledContent {
+                    Button(state.t("device.factory_reset"), role: .destructive) {
+                        state.factoryResetWithConfirm()
+                    }
+                    .disabled(!state.canWrite)
+                } label: {
+                    InfoLabel(state: state, titleKey: "device.reset_label", infoKey: "help.factory_reset")
                 }
                 LabeledContent {
                     Button(state.t("device.copy_diag")) {

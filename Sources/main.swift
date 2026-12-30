@@ -160,10 +160,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     private func fallbackContentHeight(for tab: SettingsTab) -> CGFloat {
         let base: CGFloat
         switch tab {
-        case .sensor: base = 716
+        case .sensor: base = 758
         case .buttons: base = 648
-        case .power: base = 576
-        case .device: base = 724
+        case .power: base = 616
+        case .device: base = 808
         }
         return base + (state.banner != nil ? 44 : 0)
     }
@@ -389,6 +389,30 @@ private func runSelfTest() -> Int32 {
     // 8. Command frame shape
     let cmd = EndgameGearModel.makeCommand(cmd: 0x15, target: 0x0F, payload: powerV2, lenByte: 0x0A)
     expect(cmd.count == 64 && cmd[0] == 0xA1 && cmd[1] == 0x15 && cmd[2] == 0x0F && cmd[3] == 0x0A && cmd[16] == 1 && cmd[26] == 0, "write 0x15 frame shape")
+    let resetCmd = EndgameGearModel.makeCommand(cmd: EndgameGearModel.cmdFactoryReset)
+    expect(resetCmd[0] == 0xA1 && resetCmd[1] == 0x13 && resetCmd[2] == 0x00 && resetCmd[3] == 0x00, "factory reset 0x13 frame")
+    let pairCmd = EndgameGearModel.makeCommand(cmd: EndgameGearModel.cmdPairDefault)
+    expect(pairCmd[0] == 0xA1 && pairCmd[1] == 0x71 && pairCmd[2] == 0x00 && pairCmd[3] == 0x00, "pair default 0x71 frame")
+
+    // 8b. Angle tuning signed Int8 + presets + BackupFile round-trip
+    var angleCfg = cfg
+    angleCfg.angleTuneDegrees = -15
+    expect(angleCfg.angleTuneRaw == 0xF1 && angleCfg.angleTuneDegrees == -15, "angleTune negative Int8")
+    angleCfg.angleTuneDegrees = 200
+    expect(angleCfg.angleTuneDegrees == 127, "angleTune clamped +127")
+    var presetCfg = cfg
+    ConfigPreset.defaults.apply(to: &presetCfg, wired: false)
+    expect(presetCfg.polling == .hz1000 && presetCfg.ledLiftoff == true && presetCfg.lodMM == 1.0 && presetCfg.angleTuneRaw == 0, "defaults preset")
+    ConfigPreset.fps.apply(to: &presetCfg, wired: false)
+    expect(presetCfg.polling == .hz4000 && presetCfg.maxFps == true && presetCfg.ledLiftoff == false, "fps preset")
+    ConfigPreset.drawing.apply(to: &presetCfg, wired: false)
+    expect(presetCfg.angleSnap == true && presetCfg.ripple == true, "drawing preset")
+    let backupObj = BackupFile(createdAt: "2026-12-30T00:00:00Z", model: "XM2w 4k v2", mousePID: "0x1982", mouseFW: "1.07", rawBlobHex: "00", config: cfg)
+    if let encoded = try? JSONEncoder().encode(backupObj), let decoded = try? JSONDecoder().decode(BackupFile.self, from: encoded) {
+        expect(decoded.mousePID == "0x1982" && decoded.config.polling == cfg.polling, "BackupFile JSON round-trip")
+    } else {
+        expect(false, "BackupFile JSON round-trip")
+    }
 
     // 9. Sleep timer edge cases + disabled minutes preservation + editability
     expect(SleepTimer.decode(0x80).enabled == false && SleepTimer.decode(0x80).encodedByte == 0x80, "sleep timer off")

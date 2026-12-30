@@ -17,8 +17,12 @@ enum EndgameGearModel {
     static let cmdMouseInfo: UInt8 = 0x0E
     static let cmdProbe: UInt8 = 0x0F
     static let cmdReadBlob: UInt8 = 0x12
+    static let cmdFactoryReset: UInt8 = 0x13
     static let cmdWriteSensor: UInt8 = 0x14
     static let cmdWritePower: UInt8 = 0x15
+    static let cmdPairDongle: UInt8 = 0x70
+    static let cmdPairDefault: UInt8 = 0x71
+    static let cmdGetPairData: UInt8 = 0x72
     static let cmdBattery: UInt8 = 0xB4
 
     static let targetDefault: UInt8 = 0x00
@@ -303,6 +307,126 @@ struct MouseConfig: Equatable, Codable {
         }
         return cpi[0]
     }
+
+    /// Signed sensor rotation angle in degrees (-127...127, gen 2 only).
+    var angleTuneDegrees: Int {
+        get { Int(Int8(bitPattern: angleTuneRaw)) }
+        set {
+            let clamped = max(-127, min(127, newValue))
+            angleTuneRaw = UInt8(bitPattern: Int8(clamped))
+        }
+    }
+}
+
+struct BackupFile: Codable {
+    let createdAt: String
+    let model: String
+    let mousePID: String
+    let mouseFW: String?
+    let rawBlobHex: String
+    let config: MouseConfig
+}
+
+enum ConfigPreset: String, CaseIterable, Identifiable {
+    case defaults
+    case officeEco
+    case office125
+    case fps
+    case moba
+    case drawing
+
+    var id: String { rawValue }
+
+    var titleKey: String {
+        switch self {
+        case .defaults: return "preset.defaults"
+        case .officeEco: return "preset.office_eco"
+        case .office125: return "preset.office_125"
+        case .fps: return "preset.fps"
+        case .moba: return "preset.moba"
+        case .drawing: return "preset.drawing"
+        }
+    }
+
+    func apply(to cfg: inout MouseConfig, wired: Bool) {
+        switch self {
+        case .defaults:
+            cfg.levels = 4
+            cfg.activeStage = 1
+            cfg.cpi = [
+                CPIStage(index: 0, xyIndependent: false, x: 400, y: 400),
+                CPIStage(index: 1, xyIndependent: false, x: 800, y: 800),
+                CPIStage(index: 2, xyIndependent: false, x: 1600, y: 1600),
+                CPIStage(index: 3, xyIndependent: false, x: 3200, y: 3200)
+            ]
+            if !wired { cfg.polling = .hz1000 }
+            cfg.lodMM = 1.0
+            cfg.motionSync = false
+            cfg.angleSnap = false
+            cfg.ripple = false
+            cfg.glass = false
+            cfg.maxFps = false
+            cfg.ledLiftoff = true // 0x01 = LED enabled on lift-off (official default)
+            cfg.slamclick = true
+            cfg.multiclick = false
+            cfg.jitter = false
+            cfg.angleTuneRaw = 0
+            cfg.powerSaving.enabled = true
+            cfg.powerSaving.minutes = 1
+            cfg.deepSleep.enabled = true
+            cfg.deepSleep.minutes = 3
+            for i in 0..<min(5, cfg.buttons.count) {
+                cfg.buttons[i].filter = 8
+            }
+        case .officeEco, .office125:
+            if !wired {
+                cfg.polling = (self == .officeEco) ? .hz1000Eco : .hz125Office
+            }
+            cfg.motionSync = false
+            cfg.angleSnap = false
+            cfg.ripple = false
+            if cfg.gen == 2 {
+                cfg.glass = false
+                cfg.maxFps = false
+            }
+            cfg.ledLiftoff = false // 0x00 = Disable LED on lift-off
+            cfg.slamclick = true
+            cfg.powerSaving.enabled = true
+            cfg.powerSaving.minutes = 1
+            cfg.deepSleep.enabled = true
+            cfg.deepSleep.minutes = 3
+        case .fps:
+            if !wired { cfg.polling = .hz4000 }
+            cfg.activeStage = 0
+            cfg.lodMM = (cfg.gen == 2 && !cfg.glass) ? 0.7 : 1.0
+            cfg.motionSync = false
+            cfg.angleSnap = false
+            cfg.ripple = false
+            if cfg.gen == 2 {
+                cfg.maxFps = true
+                cfg.angleTuneRaw = 0
+            }
+            cfg.ledLiftoff = false
+            cfg.slamclick = true
+        case .moba:
+            if !wired { cfg.polling = .hz2000 }
+            cfg.activeStage = min(1, cfg.levels - 1)
+            cfg.lodMM = 1.0
+            cfg.motionSync = false
+            cfg.angleSnap = false
+            cfg.ripple = false
+            if cfg.gen == 2 { cfg.maxFps = false }
+            cfg.slamclick = true
+        case .drawing:
+            if !wired { cfg.polling = .hz1000 }
+            cfg.lodMM = (cfg.gen == 2 && !cfg.glass) ? 1.5 : 2.0
+            cfg.angleSnap = true
+            cfg.ripple = true
+            cfg.motionSync = false
+            if cfg.gen == 2 { cfg.maxFps = false }
+        }
+        cfg.sanitizeForGen()
+    }
 }
 
 struct BatteryReading: Equatable {
@@ -540,6 +664,7 @@ enum ConfigCodec {
             if expected.angleSnap != actual.angleSnap { mismatches.append("Angle Snapping") }
             if expected.ripple != actual.ripple { mismatches.append("Ripple") }
             if expected.ledLiftoff != actual.ledLiftoff { mismatches.append("LED Lift-Off") }
+            if expected.gen == 2 && expected.angleTuneRaw != actual.angleTuneRaw { mismatches.append("Angle Tuning") }
             if expected.levels != actual.levels { mismatches.append("CPI stages") }
             if expected.activeStage != actual.activeStage { mismatches.append("Active CPI") }
             for n in 0..<4 {
@@ -576,7 +701,7 @@ enum PollOutcome {
     case error(String)
 }
 
-enum ApplyError: Equatable {
+enum ApplyError: Error, Equatable {
     case deviceMissing
     case noPermission
     case mouseAsleep
