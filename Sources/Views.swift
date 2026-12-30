@@ -858,9 +858,13 @@ private struct SensorSettingsTab: View {
                     }
 
                     LabeledContent {
-                        Toggle(state.t("sensor.led_liftoff"), isOn: draft.ledLiftoff)
-                            .toggleStyle(.switch)
-                            .labelsHidden()
+                        // Wire byte 0x08 is inverted in firmware: 0x00 = LED disabled on lift-off, 0x01 = LED enabled.
+                        Toggle(state.t("sensor.led_liftoff"), isOn: Binding(
+                            get: { !draft.wrappedValue.ledLiftoff },
+                            set: { draft.wrappedValue.ledLiftoff = !$0 }
+                        ))
+                        .toggleStyle(.switch)
+                        .labelsHidden()
                     } label: {
                         InfoLabel(state: state, titleKey: "sensor.led_liftoff", infoKey: "help.led_liftoff")
                     }

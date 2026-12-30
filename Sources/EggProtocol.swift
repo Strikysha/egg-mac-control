@@ -470,6 +470,9 @@ enum ConfigCodec {
             unk7: b[0x07],
             angleTuneRaw: b[0x01],
             rawFlags: flags,
+            // Official v1.02 exe (0x411250 sete cl) stores INVERTED semantics:
+            // 0x01 = LED stays ON on lift-off ("Disable LED" unchecked), 0x00 = LED OFF on lift-off ("Disable LED" checked).
+            // Keep `ledLiftoff` equal to the raw wire value for JSON backup compatibility.
             ledLiftoff: b[0x08] != 0,
             lodMM: lodMM,
             angleSnap: b[0x0A] != 0,

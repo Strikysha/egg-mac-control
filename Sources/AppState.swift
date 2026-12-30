@@ -326,7 +326,8 @@ final class AppState: ObservableObject {
             updated.glass = false
             updated.maxFps = false
         }
-        updated.ledLiftoff = true
+        // Raw wire byte 0x08 is inverted: false (0x00) disables the LED on lift-off.
+        updated.ledLiftoff = false
         updated.slamclick = true
         updated.powerSaving.enabled = true
         updated.powerSaving.minutes = 1

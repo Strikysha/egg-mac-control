@@ -361,6 +361,11 @@ private func runSelfTest() -> Int32 {
     }
     expect(cfg.polling == .hz4000 && cfg.motionSync && cfg.ripple && cfg.slamclick && cfg.multiclick, "parsed flags")
     expect(cfg.lodMM == 1.0 && cfg.activeStage == 1 && cfg.cpi[1].x == 1600 && cfg.cpi[1].y == 1200, "parsed CPI/LOD")
+    expect(cfg.ledLiftoff == true, "raw blob[0x08]=1 maps to ledLiftoff=true (LED enabled on lift-off)")
+    var disabledLedCfg = cfg
+    disabledLedCfg.ledLiftoff = false
+    expect(ConfigCodec.buildSensorPayload(disabledLedCfg)[1] == 0, "Disable LED on Lift-Off ON encodes p[1]=0")
+    expect(ConfigCodec.buildSensorPayload(cfg)[1] == 1, "Disable LED on Lift-Off OFF encodes p[1]=1")
     expect(cfg.powerSaving.enabled == false && cfg.deepSleep.minutes == 10, "parsed timers")
     expect(cfg.buttons[0].filter == 0xF0 && cfg.buttons[1].filter == 4, "parsed button filters")
 
