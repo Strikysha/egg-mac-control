@@ -65,6 +65,7 @@ final class AppState: ObservableObject {
     @Published var launchAtLogin = false
     @Published var lastBackupURL: URL?
     @Published var selectedSettingsTab: Int = 0
+    @Published var activeInfoKey: String?
 
     @Published var language: AppLanguage {
         didSet {
@@ -301,6 +302,41 @@ final class AppState: ObservableObject {
         var updated = live
         mutate(&updated)
         updated.sanitizeForGen()
+        apply(baseline: live, desired: updated)
+    }
+
+    func applyOfficePreset(pollingRate: PollingRate) {
+        guard let live = liveConfig else {
+            setBanner(StatusBanner(kind: .warn, key: "banner.load_first"))
+            return
+        }
+        if hasPendingChanges {
+            banner = StatusBanner(kind: .warn, key: "banner.pending_settings")
+            return
+        }
+        let wired = lastIdentity?.isWired ?? false
+        var updated = live
+        if !wired {
+            updated.polling = pollingRate
+        }
+        updated.motionSync = false
+        updated.angleSnap = false
+        updated.ripple = false
+        if updated.gen == 2 {
+            updated.glass = false
+            updated.maxFps = false
+        }
+        updated.ledLiftoff = true
+        updated.slamclick = true
+        updated.powerSaving.enabled = true
+        updated.powerSaving.minutes = 1
+        updated.deepSleep.enabled = true
+        updated.deepSleep.minutes = 3
+        updated.sanitizeForGen()
+        if wired && updated == live {
+            setBanner(StatusBanner(kind: .info, key: "preset.wired_note"))
+            return
+        }
         apply(baseline: live, desired: updated)
     }
 

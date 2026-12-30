@@ -57,6 +57,50 @@ struct BannerStrip: View {
     }
 }
 
+private struct InfoLabel: View {
+    @ObservedObject var state: AppState
+    let titleKey: String
+    let infoKey: String
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(state.t(titleKey))
+            Button {
+                state.activeInfoKey = (state.activeInfoKey == infoKey) ? nil : infoKey
+            } label: {
+                Image(systemName: "info.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(state.t(infoKey))
+            .accessibilityLabel(state.t(titleKey))
+            .accessibilityHint(state.t(infoKey))
+            .popover(isPresented: Binding(
+                get: { state.activeInfoKey == infoKey },
+                set: { show in
+                    if show {
+                        state.activeInfoKey = infoKey
+                    } else if state.activeInfoKey == infoKey {
+                        state.activeInfoKey = nil
+                    }
+                }
+            ), arrowEdge: .trailing) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(state.t(titleKey))
+                        .font(.headline)
+                    Text(state.t(infoKey))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(12)
+                .frame(width: 280, alignment: .leading)
+            }
+        }
+    }
+}
+
 // MARK: - Menu Bar Popover
 
 struct PopoverView: View {
@@ -591,7 +635,7 @@ struct SettingsWindowView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
-        .frame(minWidth: 660)
+        .frame(minWidth: 700)
     }
 }
 
@@ -607,8 +651,8 @@ private struct SensorSettingsTab: View {
             let wired = state.lastIdentity?.isWired ?? false
 
             Form {
-                Section(state.t("sensor.cpi_group")) {
-                    LabeledContent(state.t("sensor.stage_count")) {
+                Section {
+                    LabeledContent {
                         HStack(spacing: 12) {
                             Picker(state.t("sensor.stage_count"), selection: draft.levels) {
                                 ForEach(1...4, id: \.self) { n in
@@ -627,6 +671,8 @@ private struct SensorSettingsTab: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
+                    } label: {
+                        InfoLabel(state: state, titleKey: "sensor.stage_count", infoKey: "help.stage_count")
                     }
 
                     Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
@@ -725,42 +771,99 @@ private struct SensorSettingsTab: View {
                         }
                     }
                     .padding(.vertical, 2)
+                } header: {
+                    InfoLabel(state: state, titleKey: "sensor.cpi_group", infoKey: "help.cpi_grid")
                 }
 
                 Section(state.t("sensor.group")) {
                     if wired {
-                        LabeledContent(state.t("sensor.polling")) {
+                        LabeledContent {
                             Text("\(state.t("popover.wired_poll_note")) \(draft.wrappedValue.polling.label(language: state.language))")
                                 .foregroundStyle(.secondary)
+                        } label: {
+                            InfoLabel(state: state, titleKey: "sensor.polling", infoKey: "help.polling")
                         }
                     } else {
-                        Picker(state.t("sensor.polling"), selection: draft.polling) {
-                            ForEach(PollingRate.options(forGen: gen, wired: false)) { rate in
-                                Text(rate.label(language: state.language)).tag(rate)
+                        LabeledContent {
+                            Picker(state.t("sensor.polling"), selection: draft.polling) {
+                                ForEach(PollingRate.options(forGen: gen, wired: false)) { rate in
+                                    Text(rate.label(language: state.language)).tag(rate)
+                                }
+                            }
+                            .labelsHidden()
+                            .accessibilityLabel(state.t("sensor.polling"))
+                        } label: {
+                            InfoLabel(state: state, titleKey: "sensor.polling", infoKey: "help.polling")
+                        }
+                    }
+
+                    LabeledContent {
+                        Picker(state.t("sensor.lod"), selection: draft.lodMM) {
+                            ForEach(draft.wrappedValue.lodOptions, id: \.self) { mm in
+                                Text(String(format: "%.1f %@", mm, state.t("status.mm"))).tag(mm)
                             }
                         }
+                        .labelsHidden()
+                        .accessibilityLabel(state.t("sensor.lod"))
+                    } label: {
+                        InfoLabel(state: state, titleKey: "sensor.lod", infoKey: "help.lod")
                     }
 
-                    Picker(state.t("sensor.lod"), selection: draft.lodMM) {
-                        ForEach(draft.wrappedValue.lodOptions, id: \.self) { mm in
-                            Text(String(format: "%.1f %@", mm, state.t("status.mm"))).tag(mm)
-                        }
+                    LabeledContent {
+                        Toggle(state.t("sensor.motion_sync"), isOn: draft.motionSync)
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                    } label: {
+                        InfoLabel(state: state, titleKey: "sensor.motion_sync", infoKey: "help.motion_sync")
                     }
 
-                    Toggle(state.t("sensor.motion_sync"), isOn: draft.motionSync)
-                    Toggle(state.t("sensor.angle_snap"), isOn: draft.angleSnap)
-                    Toggle(state.t("sensor.ripple"), isOn: draft.ripple)
+                    LabeledContent {
+                        Toggle(state.t("sensor.angle_snap"), isOn: draft.angleSnap)
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                    } label: {
+                        InfoLabel(state: state, titleKey: "sensor.angle_snap", infoKey: "help.angle_snap")
+                    }
+
+                    LabeledContent {
+                        Toggle(state.t("sensor.ripple"), isOn: draft.ripple)
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                    } label: {
+                        InfoLabel(state: state, titleKey: "sensor.ripple", infoKey: "help.ripple")
+                    }
+
                     if gen == 2 {
-                        Toggle(state.t("sensor.glass"), isOn: Binding(
-                            get: { draft.wrappedValue.glass },
-                            set: { val in
-                                draft.wrappedValue.glass = val
-                                draft.wrappedValue.sanitizeForGen()
-                            }
-                        ))
-                        Toggle(state.t("sensor.max_fps"), isOn: draft.maxFps)
+                        LabeledContent {
+                            Toggle(state.t("sensor.glass"), isOn: Binding(
+                                get: { draft.wrappedValue.glass },
+                                set: { val in
+                                    draft.wrappedValue.glass = val
+                                    draft.wrappedValue.sanitizeForGen()
+                                }
+                            ))
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                        } label: {
+                            InfoLabel(state: state, titleKey: "sensor.glass", infoKey: "help.glass")
+                        }
+
+                        LabeledContent {
+                            Toggle(state.t("sensor.max_fps"), isOn: draft.maxFps)
+                                .toggleStyle(.switch)
+                                .labelsHidden()
+                        } label: {
+                            InfoLabel(state: state, titleKey: "sensor.max_fps", infoKey: "help.max_fps")
+                        }
                     }
-                    Toggle(state.t("sensor.led_liftoff"), isOn: draft.ledLiftoff)
+
+                    LabeledContent {
+                        Toggle(state.t("sensor.led_liftoff"), isOn: draft.ledLiftoff)
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                    } label: {
+                        InfoLabel(state: state, titleKey: "sensor.led_liftoff", infoKey: "help.led_liftoff")
+                    }
                 }
             }
             .formStyle(.grouped)
@@ -801,11 +904,29 @@ private struct ButtonsSettingsTab: View {
             )
             Form {
                 Section(state.t("buttons.global_filters")) {
-                    Toggle(state.t("buttons.slamclick"), isOn: draft.slamclick)
+                    LabeledContent {
+                        Toggle(state.t("buttons.slamclick"), isOn: draft.slamclick)
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                    } label: {
+                        InfoLabel(state: state, titleKey: "buttons.slamclick", infoKey: "help.slamclick")
+                    }
                     if draft.wrappedValue.gen == 2 {
-                        Toggle(state.t("buttons.multiclick"), isOn: draft.multiclick)
+                        LabeledContent {
+                            Toggle(state.t("buttons.multiclick"), isOn: draft.multiclick)
+                                .toggleStyle(.switch)
+                                .labelsHidden()
+                        } label: {
+                            InfoLabel(state: state, titleKey: "buttons.multiclick", infoKey: "help.multiclick")
+                        }
                     } else {
-                        Toggle(state.t("buttons.jitter"), isOn: draft.jitter)
+                        LabeledContent {
+                            Toggle(state.t("buttons.jitter"), isOn: draft.jitter)
+                                .toggleStyle(.switch)
+                                .labelsHidden()
+                        } label: {
+                            InfoLabel(state: state, titleKey: "buttons.jitter", infoKey: "help.jitter")
+                        }
                     }
                 }
 
@@ -843,7 +964,7 @@ private struct ButtonsSettingsTab: View {
                         }
                     }
                 } header: {
-                    Text(state.t("buttons.list_group"))
+                    InfoLabel(state: state, titleKey: "buttons.list_group", infoKey: "help.button_filter")
                 } footer: {
                     Text(state.t("buttons.remap_note"))
                         .font(.caption)
@@ -868,8 +989,31 @@ private struct PowerSettingsTab: View {
                 set: { if state.draftConfig != nil { state.draftConfig = $0 } }
             )
             Form {
+                Section(state.t("preset.group")) {
+                    LabeledContent {
+                        HStack(spacing: 8) {
+                            Button(state.t("preset.office_eco")) {
+                                state.applyOfficePreset(pollingRate: .hz1000Eco)
+                            }
+                            .disabled(!state.canWrite)
+                            Button(state.t("preset.office_125")) {
+                                state.applyOfficePreset(pollingRate: .hz125Office)
+                            }
+                            .disabled(!state.canWrite)
+                        }
+                    } label: {
+                        InfoLabel(state: state, titleKey: "preset.office_label", infoKey: "help.preset_office")
+                    }
+                }
+
                 Section(state.t("power.saving_group")) {
-                    Toggle(state.t("power.saving_enable"), isOn: draft.powerSaving.enabled)
+                    LabeledContent {
+                        Toggle(state.t("power.saving_enable"), isOn: draft.powerSaving.enabled)
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                    } label: {
+                        InfoLabel(state: state, titleKey: "power.saving_enable", infoKey: "help.power_saving")
+                    }
                     LabeledContent(state.t("power.inactive_after")) {
                         HStack(spacing: 10) {
                             Slider(value: Binding(
@@ -886,7 +1030,13 @@ private struct PowerSettingsTab: View {
                 }
 
                 Section(state.t("power.deep_group")) {
-                    Toggle(state.t("power.deep_enable"), isOn: draft.deepSleep.enabled)
+                    LabeledContent {
+                        Toggle(state.t("power.deep_enable"), isOn: draft.deepSleep.enabled)
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                    } label: {
+                        InfoLabel(state: state, titleKey: "power.deep_enable", infoKey: "help.deep_sleep")
+                    }
                     LabeledContent(state.t("power.inactive_after")) {
                         HStack(spacing: 10) {
                             Slider(value: Binding(
@@ -903,7 +1053,13 @@ private struct PowerSettingsTab: View {
                 }
 
                 Section(state.t("power.notify_group")) {
-                    Toggle(state.t("power.notify_enable"), isOn: $state.notifyLowBattery)
+                    LabeledContent {
+                        Toggle(state.t("power.notify_enable"), isOn: $state.notifyLowBattery)
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                    } label: {
+                        InfoLabel(state: state, titleKey: "power.notify_enable", infoKey: "help.notify_low")
+                    }
                     LabeledContent(state.t("power.notify_threshold")) {
                         HStack(spacing: 10) {
                             Slider(value: Binding(
@@ -965,25 +1121,45 @@ private struct DeviceSettingsTab: View {
             }
 
             Section(state.t("device.app_group")) {
-                Picker(state.t("device.language"), selection: $state.language) {
-                    ForEach(AppLanguage.allCases) { lang in
-                        Text(lang.displayName).tag(lang)
+                LabeledContent {
+                    Picker(state.t("device.language"), selection: $state.language) {
+                        ForEach(AppLanguage.allCases) { lang in
+                            Text(lang.displayName).tag(lang)
+                        }
                     }
+                    .labelsHidden()
+                    .accessibilityLabel(state.t("device.language"))
+                } label: {
+                    InfoLabel(state: state, titleKey: "device.language", infoKey: "help.language")
                 }
-                Picker(state.t("device.poll_interval"), selection: $state.pollInterval) {
-                    Text("30 \(state.t("device.sec"))").tag(30.0)
-                    Text("1 \(state.t("status.min"))").tag(60.0)
-                    Text("2 \(state.t("status.min"))").tag(120.0)
-                    Text("5 \(state.t("status.min"))").tag(300.0)
+
+                LabeledContent {
+                    Picker(state.t("device.poll_interval"), selection: $state.pollInterval) {
+                        Text("30 \(state.t("device.sec"))").tag(30.0)
+                        Text("1 \(state.t("status.min"))").tag(60.0)
+                        Text("2 \(state.t("status.min"))").tag(120.0)
+                        Text("5 \(state.t("status.min"))").tag(300.0)
+                    }
+                    .labelsHidden()
+                    .accessibilityLabel(state.t("device.poll_interval"))
+                } label: {
+                    InfoLabel(state: state, titleKey: "device.poll_interval", infoKey: "help.poll_interval")
                 }
-                Toggle(state.t("device.launch_login"), isOn: Binding(
-                    get: { state.launchAtLogin },
-                    set: { state.toggleLaunchAtLogin($0) }
-                ))
+
+                LabeledContent {
+                    Toggle(state.t("device.launch_login"), isOn: Binding(
+                        get: { state.launchAtLogin },
+                        set: { state.toggleLaunchAtLogin($0) }
+                    ))
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                } label: {
+                    InfoLabel(state: state, titleKey: "device.launch_login", infoKey: "help.launch_login")
+                }
             }
 
             Section(state.t("device.tools_group")) {
-                LabeledContent(state.t("device.backups_label")) {
+                LabeledContent {
                     HStack(spacing: 8) {
                         Button(state.t("device.export_backup")) {
                             state.exportBackupNow()
@@ -993,13 +1169,17 @@ private struct DeviceSettingsTab: View {
                             state.openBackupsFolder()
                         }
                     }
+                } label: {
+                    InfoLabel(state: state, titleKey: "device.backups_label", infoKey: "help.backups")
                 }
-                LabeledContent(state.t("device.diag_label")) {
+                LabeledContent {
                     Button(state.t("device.copy_diag")) {
                         state.copyDiagnostics()
                     }
+                } label: {
+                    InfoLabel(state: state, titleKey: "device.diag_label", infoKey: "help.diag")
                 }
-                LabeledContent(state.t("device.links_label")) {
+                LabeledContent {
                     HStack(spacing: 8) {
                         Button(state.t("device.open_web")) {
                             state.openWebConfigurator()
@@ -1008,6 +1188,8 @@ private struct DeviceSettingsTab: View {
                             state.openInputMonitoring()
                         }
                     }
+                } label: {
+                    InfoLabel(state: state, titleKey: "device.links_label", infoKey: "help.links")
                 }
             }
         }

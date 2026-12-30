@@ -121,7 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             state.refresh(includeConfig: true)
             return
         }
-        let defaultWidth: CGFloat = 680
+        let defaultWidth: CGFloat = 720
         let initialTab = SettingsTab(rawValue: state.selectedSettingsTab) ?? .sensor
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: defaultWidth, height: fallbackContentHeight(for: initialTab)),
@@ -129,7 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             backing: .buffered,
             defer: false
         )
-        window.minSize = NSSize(width: 660, height: 420)
+        window.minSize = NSSize(width: 700, height: 420)
         window.title = state.t(initialTab.titleKey)
         window.toolbarStyle = .preference
 
@@ -160,10 +160,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     private func fallbackContentHeight(for tab: SettingsTab) -> CGFloat {
         let base: CGFloat
         switch tab {
-        case .sensor: base = 696
-        case .buttons: base = 640
-        case .power: base = 468
-        case .device: base = 698
+        case .sensor: base = 716
+        case .buttons: base = 648
+        case .power: base = 576
+        case .device: base = 724
         }
         return base + (state.banner != nil ? 44 : 0)
     }
@@ -197,7 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
                 maxContentHeight = 820
             }
             let targetContentHeight = min(max(420, measured), maxContentHeight)
-            let targetWidth = max(660, window.contentLayoutRect.width)
+            let targetWidth = max(700, window.contentLayoutRect.width)
 
             var frame = window.frame
             let targetFrameHeight = targetContentHeight + chromeHeight
@@ -206,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             // Keep the window's top edge anchored when switching tabs.
             frame.origin.y -= deltaH
             frame.size.height = targetFrameHeight
-            frame.size.width = max(660, frame.size.width)
+            frame.size.width = max(700, frame.size.width)
             window.setFrame(frame, display: true, animate: animated)
         }
     }
