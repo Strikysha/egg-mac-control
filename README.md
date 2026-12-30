@@ -19,11 +19,12 @@ Native macOS menu bar battery monitor and configurator for **Endgame Gear 4K wir
 ## Features
 
 - **Menu bar popover:** live battery percentage, voltage (`V`), color-coded bar, connection badge (`2.4 GHz` / `Wired ⚡` / `Asleep`), mouse & dongle firmware versions, one-click **Polling Rate** (`1K / 2K / 4K / 1K Eco / 125`), **CPI stage** selector (`1–4`), `Motion Sync`, `Glass Mode`, `Angle Snap`, and `Ripple`.
-- **4-tab native macOS Settings window** (`NSToolbar` preference tabs, grouped `Form`s, localized `ⓘ` explanations for every setting):
+- **5-tab native macOS Settings window** (`NSToolbar` preference tabs, grouped `Form`s, localized `ⓘ` explanations for every setting):
   - **Sensor:** 1–4 CPI stages (independent X/Y, 10 CPI step on v2 / 50 on v1), polling rate, LOD (`0.7–1.7 mm`, or `1.0 / 2.0 mm` in Glass Mode), Motion Sync, Angle Snapping, Ripple Control, Glass Mode, Force Max Sensor FPS, Sensor Angle Tuning (`-127°…+127°` on v2), Disable LED on Lift-Off (matched to official v1.02 inverted polarity: `0x00` = disabled, `0x01` = enabled).
   - **Buttons & Filters:** view all 8 button mappings, toggle global `Slamclick` / `Multiclick` (or `Motion Jitter` on v1), configure per-button click filters (`0–25 ms`, `GX Safe`, `GX Speed`) for buttons 1–5.
   - **Power:** Quick Profiles (`Office 1000 Hz Eco` / `125 Hz Max Battery` one-click apply, plus `Factory Defaults` / `FPS` / `MOBA` / `Drawing` draft presets), Power Saving timer (`1–120 min` / off), Deep Sleep timer (`1–120 min` / off), low battery macOS notification threshold (`10–30%`).
   - **Device:** model, VID:PID, firmware versions, Input Monitoring status, background poll interval (`30 s – 5 min`), launch at login (`SMAppService`), language selector, JSON backup export/import (PID-checked, preserves button mappings), dongle pairing (`0x70` / `0x71` / `0x72`), guarded factory reset (`0x13` with auto-backup and double confirmation), diagnostics copy, link to Web Configurator.
+  - **About:** app icon, version/build, manual `Check for Updates` (`github.com/.../releases/latest` redirect, no API rate limit), repository/releases/issues links, and GitHub Sponsors link.
 - **Built-in languages:** System (Auto), English, Русский, Deutsch, Español, Français, 日本語, 中文 (简体).
 
 ## Hardware Compatibility
@@ -60,15 +61,7 @@ If you test another 4K model, please open a [Hardware compatibility report](http
 
 ## Install
 
-### Option 1: Pre-built Release (recommended)
-
-Download `EggControl-vX.Y.Z-universal.zip` (and optional `.sha256`) from [GitHub Releases](https://github.com/Strikysha/egg-mac-control/releases), unzip, and move `EggControl.app` into `/Applications`.
-
-```bash
-shasum -a 256 -c EggControl-vX.Y.Z-universal.zip.sha256
-```
-
-### Option 2: Homebrew Tap
+### Option 1: Homebrew Tap (recommended)
 
 ```bash
 brew install --cask strikysha/tap/eggcontrol
@@ -76,9 +69,17 @@ brew install --cask strikysha/tap/eggcontrol
 
 (Or add the tap explicitly: `brew tap strikysha/tap && brew install --cask eggcontrol`.)
 
-The source Cask lives in [`Strikysha/homebrew-tap`](https://github.com/Strikysha/homebrew-tap) (mirrored in [packaging/homebrew/eggcontrol.rb](packaging/homebrew/eggcontrol.rb)).
+Automatically verifies SHA256 and supports clean upgrades (`brew upgrade --cask eggcontrol`). The Cask lives in [`Strikysha/homebrew-tap`](https://github.com/Strikysha/homebrew-tap) (mirrored in [packaging/homebrew/eggcontrol.rb](packaging/homebrew/eggcontrol.rb)).
 
 > Official `homebrew-cask` requires Apple notarization; a personal tap is the recommended Homebrew distribution path for ad-hoc signed releases.
+
+### Option 2: Pre-built Release
+
+Download `EggControl-vX.Y.Z-universal.zip` (and optional `.sha256`) from [GitHub Releases](https://github.com/Strikysha/egg-mac-control/releases), unzip, and move `EggControl.app` into `/Applications`.
+
+```bash
+shasum -a 256 -c EggControl-vX.Y.Z-universal.zip.sha256
+```
 
 ### Option 3: Build from Source
 
