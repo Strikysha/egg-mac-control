@@ -10,7 +10,7 @@ private let kRepoURL = "https://github.com/Strikysha/egg-mac-control"
 private let kReleasesURL = "https://github.com/Strikysha/egg-mac-control/releases"
 private let kIssuesURL = "https://github.com/Strikysha/egg-mac-control/issues/new/choose"
 private let kSponsorsURL = "https://github.com/sponsors/Strikysha"
-private let kLatestReleaseAPIURL = "https://api.github.com/repos/Strikysha/egg-mac-control/releases/latest"
+private let kLatestReleaseURL = "https://github.com/Strikysha/egg-mac-control/releases/latest"
 private let kIntervalKey = "pollIntervalSeconds"
 private let kNotifyLowKey = "notifyLowBattery"
 private let kLowThresholdKey = "lowBatteryThreshold"
@@ -52,6 +52,20 @@ struct StatusBanner: Equatable {
 }
 
 private let kAllowedPollIntervals: [TimeInterval] = [30, 60, 120, 300]
+
+private final class NoRedirectSessionDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    static let shared = NoRedirectSessionDelegate()
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}
 
 @MainActor
 final class AppState: ObservableObject {
@@ -628,17 +642,29 @@ final class AppState: ObservableObject {
         return false
     }
 
+    nonisolated static func parseReleaseTag(fromLocation location: String?) -> String? {
+        guard let location else { return nil }
+        guard let marker = location.range(of: "/releases/tag/") else { return nil }
+        let rest = String(location[marker.upperBound...])
+        let tag = rest.split(whereSeparator: { $0 == "/" || $0 == "?" || $0 == "#" }).first.map(String.init)
+        guard let tag, !tag.isEmpty else { return nil }
+        return tag
+    }
+
     func checkForUpdates() {
-        guard !isCheckingUpdates, let url = URL(string: kLatestReleaseAPIURL) else { return }
+        guard !isCheckingUpdates, let url = URL(string: kLatestReleaseURL) else { return }
         isCheckingUpdates = true
         updateCheckMessage = nil
         latestAvailableVersion = nil
         var req = URLRequest(url: url)
+        req.httpMethod = "HEAD"
         req.timeoutInterval = 10
-        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         req.setValue("EggControl/\(appVersion)", forHTTPHeaderField: "User-Agent")
 
-        URLSession.shared.dataTask(with: req) { [weak self] data, response, error in
+        // Use github.com/releases/latest redirect instead of api.github.com to avoid the 60/hr IP rate limit.
+        let session = URLSession(configuration: .ephemeral, delegate: NoRedirectSessionDelegate.shared, delegateQueue: nil)
+        session.dataTask(with: req) { [weak self] _, response, error in
+            session.finishTasksAndInvalidate()
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isCheckingUpdates = false
@@ -646,14 +672,18 @@ final class AppState: ObservableObject {
                     self.updateCheckMessage = "\(self.t("update.failed")) \(error.localizedDescription)"
                     return
                 }
-                if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-                    self.updateCheckMessage = "\(self.t("update.failed")) (HTTP \(http.statusCode))"
+                guard let http = response as? HTTPURLResponse else {
+                    self.updateCheckMessage = self.t("update.failed")
                     return
                 }
-                guard let data,
-                      let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let tag = obj["tag_name"] as? String else {
-                    self.updateCheckMessage = self.t("update.failed")
+                let rawTag = Self.parseReleaseTag(fromLocation: http.value(forHTTPHeaderField: "Location"))
+                    ?? Self.parseReleaseTag(fromLocation: http.url?.absoluteString)
+                guard let tag = rawTag else {
+                    if (200...399).contains(http.statusCode) {
+                        self.updateCheckMessage = self.t("update.up_to_date")
+                    } else {
+                        self.updateCheckMessage = "\(self.t("update.failed")) (HTTP \(http.statusCode))"
+                    }
                     return
                 }
                 if Self.isNewerVersion(tag, than: self.appVersion) {

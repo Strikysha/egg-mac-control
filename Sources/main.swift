@@ -418,6 +418,9 @@ private func runSelfTest() -> Int32 {
     expect(AppState.isNewerVersion("1.1.0", than: "1.0.9"), "semver newer minor")
     expect(!AppState.isNewerVersion("v1.0.1", than: "1.0.1"), "semver equal")
     expect(!AppState.isNewerVersion("1.0.0", than: "1.0.1"), "semver older")
+    expect(AppState.parseReleaseTag(fromLocation: "https://github.com/Strikysha/egg-mac-control/releases/tag/v1.0.0") == "v1.0.0", "parse release tag")
+    expect(AppState.parseReleaseTag(fromLocation: "https://github.com/Strikysha/egg-mac-control/releases/tag/v1.2.3?ref=x") == "v1.2.3", "parse release tag with query")
+    expect(AppState.parseReleaseTag(fromLocation: "https://github.com/Strikysha/egg-mac-control/releases") == nil, "parse release tag missing")
 
     // 9. Sleep timer edge cases + disabled minutes preservation + editability
     expect(SleepTimer.decode(0x80).enabled == false && SleepTimer.decode(0x80).encodedByte == 0x80, "sleep timer off")
