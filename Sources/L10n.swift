@@ -44,6 +44,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 enum L10n {
     static let english: [String: String] = [
         "app.settings_title": "EggControl — Settings",
+        "tab.general": "General",
         "tab.sensor": "Sensor",
         "tab.buttons": "Buttons & Filters",
         "tab.power": "Power",
@@ -90,6 +91,10 @@ enum L10n {
         "rate.1000_eco": "1000 Hz (Eco)",
         "rate.125_office": "125 Hz (Office)",
 
+        "banner.reloaded": "Reloaded from mouse",
+        "reload.confirm_title": "Discard unsaved changes?",
+        "reload.confirm_body": "Reloading from the mouse will discard your unsaved edits and replace them with the settings stored on the device.",
+        "reload.confirm_action": "Reload",
         "banner.config_retry": "Battery read OK, but settings did not respond — try refreshing",
         "banner.saving": "Saving settings and verifying…",
         "banner.no_changes": "No changes to save",
@@ -173,7 +178,6 @@ enum L10n {
         "device.copy_diag": "Copy Diagnostics",
         "device.open_web": "Open Web Configurator…",
         "device.open_perm": "Input Monitoring…",
-        "device.links_label": "Web & Permissions",
         "device.backups_label": "Backups",
         "device.diag_label": "Diagnostics",
 
@@ -219,7 +223,6 @@ enum L10n {
         "help.launch_login": "Automatically launches EggControl in the menu bar when you sign in to macOS.",
         "help.backups": "Saves a JSON snapshot of the current mouse config. An automatic backup is also created before every write.",
         "help.diag": "Copies model, firmware, permission status, and last read summary (no personal data) to the clipboard for troubleshooting.",
-        "help.links": "Opens the community Web Configurator in your browser or jumps directly to macOS Input Monitoring settings.",
 
         "sensor.angle_tune": "Sensor Angle Tuning",
         "help.angle_tune": "Rotates the sensor tracking angle from -127° to +127° (gen 2 only) to compensate for a tilted grip.",
@@ -284,6 +287,7 @@ enum L10n {
 
     static let russian: [String: String] = [
         "app.settings_title": "EggControl — Настройки",
+        "tab.general": "Общие",
         "tab.sensor": "Сенсор",
         "tab.buttons": "Кнопки и фильтры",
         "tab.power": "Питание",
@@ -330,6 +334,10 @@ enum L10n {
         "rate.1000_eco": "1000 Hz (Эко)",
         "rate.125_office": "125 Hz (Офис)",
 
+        "banner.reloaded": "Обновлено с мыши",
+        "reload.confirm_title": "Отбросить несохранённые изменения?",
+        "reload.confirm_body": "Обновление с мыши отбросит ваши несохранённые правки и заменит их настройками, записанными в устройстве.",
+        "reload.confirm_action": "Обновить",
         "banner.config_retry": "Заряд прочитан, но конфиг не ответил — попробуйте обновить",
         "banner.saving": "Сохраняю настройки и проверяю…",
         "banner.no_changes": "Изменений нет",
@@ -413,7 +421,6 @@ enum L10n {
         "device.copy_diag": "Диагностика",
         "device.open_web": "Открыть Web Configurator…",
         "device.open_perm": "Input Monitoring…",
-        "device.links_label": "Веб и доступ",
         "device.backups_label": "Бэкапы",
         "device.diag_label": "Диагностика",
 
@@ -459,7 +466,6 @@ enum L10n {
         "help.launch_login": "Автоматически запускать EggControl в строке меню при входе в macOS.",
         "help.backups": "Сохраняет JSON-снимок текущих настроек мыши. Перед каждой записью бэкап также создаётся автоматически.",
         "help.diag": "Копирует в буфер модель, версии прошивок, статус прав и последнее чтение (без личных данных) для отладки.",
-        "help.links": "Открывает веб-конфигуратор в браузере или сразу переходит в настройки Input Monitoring в macOS.",
 
         "sensor.angle_tune": "Поворот сенсора",
         "help.angle_tune": "Поворачивает ось трекинга сенсора от -127° до +127° (gen 2), чтобы скомпенсировать наклонный хват.",
@@ -524,6 +530,7 @@ enum L10n {
 
     static let german: [String: String] = [
         "app.settings_title": "EggControl — Einstellungen",
+        "tab.general": "Allgemein",
         "tab.sensor": "Sensor",
         "tab.buttons": "Tasten & Filter",
         "tab.power": "Energie",
@@ -564,6 +571,10 @@ enum L10n {
         "menu.quit": "Beenden",
         "rate.1000_eco": "1000 Hz (Eco)",
         "rate.125_office": "125 Hz (Büro)",
+        "banner.reloaded": "Von Maus neu geladen",
+        "reload.confirm_title": "Ungespeicherte Änderungen verwerfen?",
+        "reload.confirm_body": "Beim Neuladen von der Maus werden ungespeicherte Änderungen verworfen und durch die Geräteeinstellungen ersetzt.",
+        "reload.confirm_action": "Neu laden",
         "banner.config_retry": "Akku gelesen, aber Einstellungen antworten nicht — erneut versuchen",
         "banner.saving": "Einstellungen werden gespeichert und geprüft…",
         "banner.no_changes": "Keine Änderungen",
@@ -642,7 +653,6 @@ enum L10n {
         "device.copy_diag": "Diagnose kopieren",
         "device.open_web": "Web Configurator öffnen…",
         "device.open_perm": "Eingabeüberwachung…",
-        "device.links_label": "Web & Rechte",
         "device.backups_label": "Backups",
         "device.diag_label": "Diagnose",
         "err.device_missing": "Gerät nicht gefunden",
@@ -687,7 +697,6 @@ enum L10n {
         "help.launch_login": "Startet EggControl automatisch in der Menüleiste bei der Anmeldung.",
         "help.backups": "Speichert einen JSON-Snapshot der Konfiguration. Vor jedem Schreiben wird automatisch ein Backup erstellt.",
         "help.diag": "Kopiert Modell, Firmware, Berechtigungsstatus und letztes Ergebnis (ohne persönliche Daten) in die Zwischenablage.",
-        "help.links": "Öffnet den Web Configurator im Browser oder die macOS-Eingabeüberwachung.",
 
         "sensor.angle_tune": "Sensor-Winkel",
         "help.angle_tune": "Dreht die Sensorachse von -127° bis +127° (Gen 2), um schräge Griffhaltung auszugleichen.",
@@ -752,6 +761,7 @@ enum L10n {
 
     static let spanish: [String: String] = [
         "app.settings_title": "EggControl — Ajustes",
+        "tab.general": "General",
         "tab.sensor": "Sensor",
         "tab.buttons": "Botones y filtros",
         "tab.power": "Energía",
@@ -792,6 +802,10 @@ enum L10n {
         "menu.quit": "Salir",
         "rate.1000_eco": "1000 Hz (Eco)",
         "rate.125_office": "125 Hz (Oficina)",
+        "banner.reloaded": "Recargado desde el ratón",
+        "reload.confirm_title": "¿Descartar cambios sin guardar?",
+        "reload.confirm_body": "Al recargar desde el ratón se descartarán los cambios sin guardar y se reemplazarán por los ajustes del dispositivo.",
+        "reload.confirm_action": "Recargar",
         "banner.config_retry": "Batería leída, pero la configuración no respondió",
         "banner.saving": "Guardando y verificando…",
         "banner.no_changes": "Sin cambios",
@@ -870,7 +884,6 @@ enum L10n {
         "device.copy_diag": "Copiar diagnóstico",
         "device.open_web": "Abrir Web Configurator…",
         "device.open_perm": "Monitorización…",
-        "device.links_label": "Web y permisos",
         "device.backups_label": "Copias",
         "device.diag_label": "Diagnóstico",
         "err.device_missing": "Dispositivo no encontrado",
@@ -915,7 +928,6 @@ enum L10n {
         "help.launch_login": "Inicia EggControl automáticamente al entrar en macOS.",
         "help.backups": "Guarda una copia JSON de la configuración. También se crea una copia automática antes de escribir.",
         "help.diag": "Copia modelo, firmware, permisos y última lectura (sin datos personales) para diagnóstico.",
-        "help.links": "Abre el configurador web o los ajustes de Monitorización de entrada en macOS.",
 
         "sensor.angle_tune": "Ángulo del sensor",
         "help.angle_tune": "Rota el eje del sensor de -127° a +127° (gen 2) para compensar un agarre inclinado.",
@@ -980,6 +992,7 @@ enum L10n {
 
     static let french: [String: String] = [
         "app.settings_title": "EggControl — Réglages",
+        "tab.general": "Général",
         "tab.sensor": "Capteur",
         "tab.buttons": "Boutons et filtres",
         "tab.power": "Alimentation",
@@ -1020,6 +1033,10 @@ enum L10n {
         "menu.quit": "Quitter",
         "rate.1000_eco": "1000 Hz (Éco)",
         "rate.125_office": "125 Hz (Bureau)",
+        "banner.reloaded": "Rechargé depuis la souris",
+        "reload.confirm_title": "Annuler les modifications non enregistrées ?",
+        "reload.confirm_body": "Le rechargement depuis la souris supprimera vos modifications non enregistrées et les remplacera par les réglages de l'appareil.",
+        "reload.confirm_action": "Recharger",
         "banner.config_retry": "Batterie lue, mais la config n’a pas répondu",
         "banner.saving": "Enregistrement et vérification…",
         "banner.no_changes": "Aucun changement",
@@ -1098,7 +1115,6 @@ enum L10n {
         "device.copy_diag": "Copier le diagnostic",
         "device.open_web": "Ouvrir Web Configurator…",
         "device.open_perm": "Surveillance…",
-        "device.links_label": "Web et accès",
         "device.backups_label": "Sauvegardes",
         "device.diag_label": "Diagnostic",
         "err.device_missing": "Appareil introuvable",
@@ -1143,7 +1159,6 @@ enum L10n {
         "help.launch_login": "Lance EggControl automatiquement à l'ouverture de session macOS.",
         "help.backups": "Enregistre une sauvegarde JSON. Une sauvegarde automatique est aussi créée avant chaque écriture.",
         "help.diag": "Copie modèle, firmwares, droits et dernier statut (sans données personnelles) dans le presse-papiers.",
-        "help.links": "Ouvre le configurateur web ou les réglages macOS de surveillance de l'entrée.",
 
         "sensor.angle_tune": "Angle du capteur",
         "help.angle_tune": "Pivote l'axe du capteur de -127° à +127° (gen 2) pour compenser une prise inclinée.",
@@ -1208,6 +1223,7 @@ enum L10n {
 
     static let japanese: [String: String] = [
         "app.settings_title": "EggControl — 設定",
+        "tab.general": "一般",
         "tab.sensor": "センサー",
         "tab.buttons": "ボタンとフィルタ",
         "tab.power": "電源",
@@ -1248,6 +1264,10 @@ enum L10n {
         "menu.quit": "終了",
         "rate.1000_eco": "1000 Hz (省電力)",
         "rate.125_office": "125 Hz (オフィス)",
+        "banner.reloaded": "マウスから再読み込みしました",
+        "reload.confirm_title": "未保存の変更を破棄しますか？",
+        "reload.confirm_body": "マウスから再読み込みすると、未保存の編集が破棄され、デバイスに保存されている設定に置き換わります。",
+        "reload.confirm_action": "再読み込み",
         "banner.config_retry": "バッテリー取得成功、設定が応答しません",
         "banner.saving": "保存して確認中…",
         "banner.no_changes": "変更はありません",
@@ -1326,7 +1346,6 @@ enum L10n {
         "device.copy_diag": "診断をコピー",
         "device.open_web": "Web Configuratorを開く…",
         "device.open_perm": "入力監視…",
-        "device.links_label": "Web と権限",
         "device.backups_label": "バックアップ",
         "device.diag_label": "診断",
         "err.device_missing": "デバイスが見つかりません",
@@ -1371,7 +1390,6 @@ enum L10n {
         "help.launch_login": "macOS ログイン時に EggControl を自動起動します。",
         "help.backups": "現在の設定を JSON で保存します。書き込み前にも自動バックアップが作成されます。",
         "help.diag": "機種・FW・権限・最新状態をクリップボードにコピーします（個人情報なし）。",
-        "help.links": "Web Configurator または macOS の「入力監視」設定を開きます。",
 
         "sensor.angle_tune": "センサー角度調整",
         "help.angle_tune": "センサー軸を -127°〜+127° で回転し（第2世代）、傾いた持ち方を補正します。",
@@ -1436,6 +1454,7 @@ enum L10n {
 
     static let chineseSimplified: [String: String] = [
         "app.settings_title": "EggControl — 设置",
+        "tab.general": "通用",
         "tab.sensor": "传感器",
         "tab.buttons": "按键与滤波",
         "tab.power": "电源",
@@ -1476,6 +1495,10 @@ enum L10n {
         "menu.quit": "退出",
         "rate.1000_eco": "1000 Hz (省电)",
         "rate.125_office": "125 Hz (办公)",
+        "banner.reloaded": "已从鼠标重新加载",
+        "reload.confirm_title": "放弃未保存的更改？",
+        "reload.confirm_body": "从鼠标重新加载将放弃您未保存的修改，并替换为设备上当前保存的设置。",
+        "reload.confirm_action": "重新加载",
         "banner.config_retry": "已读取电量，但设置未响应",
         "banner.saving": "正在保存并校验…",
         "banner.no_changes": "没有更改",
@@ -1554,7 +1577,6 @@ enum L10n {
         "device.copy_diag": "复制诊断信息",
         "device.open_web": "打开 Web Configurator…",
         "device.open_perm": "输入监控…",
-        "device.links_label": "网页与权限",
         "device.backups_label": "备份",
         "device.diag_label": "诊断",
         "err.device_missing": "未找到设备",
@@ -1599,7 +1621,6 @@ enum L10n {
         "help.launch_login": "登录 macOS 时自动在菜单栏启动 EggControl。",
         "help.backups": "保存当前配置的 JSON 快照。每次写入前也会自动创建备份。",
         "help.diag": "复制型号、固件、权限和最近读取状态（不含个人数据）用于排查。",
-        "help.links": "打开社区网页配置工具或跳转至 macOS 输入监控设置。",
 
         "sensor.angle_tune": "传感器角度微调",
         "help.angle_tune": "将传感器轴向旋转 -127° 至 +127°（二代），用于补偿倾斜握姿。",

@@ -84,7 +84,7 @@ final class AppState: ObservableObject {
     @Published var lastUpdated: Date?
     @Published var launchAtLogin = false
     @Published var lastBackupURL: URL?
-    @Published var selectedSettingsTab: Int = 0
+    @Published var selectedSettingsTab: Int = SettingsTab.sensor.rawValue
     @Published var activeInfoKey: String?
     @Published var isCheckingUpdates = false
     @Published var updateCheckMessage: String?
@@ -226,7 +226,7 @@ final class AppState: ObservableObject {
         }
     }
 
-    func refresh(includeConfig: Bool) {
+    func refresh(includeConfig: Bool, discardDraft: Bool = false, showSuccessBanner: Bool = false) {
         guard !isBusy && !isApplying else { return }
         let wantConfig = includeConfig || !hasLoadedConfigOnce
         isBusy = true
@@ -236,12 +236,28 @@ final class AppState: ObservableObject {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isBusy = false
-                self.handlePollOutcome(outcome, requestedConfig: wantConfig)
+                self.handlePollOutcome(outcome, requestedConfig: wantConfig, discardDraft: discardDraft, showSuccessBanner: showSuccessBanner)
             }
         }
     }
 
-    private func handlePollOutcome(_ outcome: PollOutcome, requestedConfig: Bool) {
+    func refreshFromMouseWithConfirm() {
+        guard !isBusy && !isApplying else { return }
+        if hasPendingChanges {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = t("reload.confirm_title")
+            alert.informativeText = t("reload.confirm_body")
+            alert.addButton(withTitle: t("reset.cancel"))
+            alert.addButton(withTitle: t("reload.confirm_action"))
+            guard alert.runModal() == .alertSecondButtonReturn else { return }
+            refresh(includeConfig: true, discardDraft: true, showSuccessBanner: true)
+        } else {
+            refresh(includeConfig: true, discardDraft: false, showSuccessBanner: true)
+        }
+    }
+
+    private func handlePollOutcome(_ outcome: PollOutcome, requestedConfig: Bool, discardDraft: Bool = false, showSuccessBanner: Bool = false) {
         isPermissionDenied = false
         isDisconnected = false
         isAsleep = false
@@ -270,11 +286,13 @@ final class AppState: ObservableObject {
             if let cfg = snap.config {
                 let hadPending = hasPendingChanges
                 liveConfig = cfg
-                if identityChanged || !hadPending || draftConfig == nil {
+                if identityChanged || discardDraft || !hadPending || draftConfig == nil {
                     draftConfig = cfg
                 }
                 hasLoadedConfigOnce = true
-                if banner?.l10nKey == "banner.config_retry" {
+                if showSuccessBanner {
+                    setBanner(StatusBanner(kind: .ok, key: "banner.reloaded"), autoDismissSeconds: 3.0)
+                } else if banner?.l10nKey == "banner.config_retry" {
                     setBanner(nil)
                 }
             } else if identityChanged {

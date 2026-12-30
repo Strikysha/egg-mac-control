@@ -10,7 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
     private var settingsWindow: NSWindow?
     private var settingsToolbar: NSToolbar?
     private var lastFittedTab: Int = -1
-    private var lastFittedBannerPresent: Bool = false
+    private var fitGeneration: Int = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let hosting = NSHostingController(rootView: PopoverView(state: state))
@@ -152,31 +152,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow = window
         lastFittedTab = initialTab.rawValue
-        lastFittedBannerPresent = state.banner != nil
         fitSettingsWindowHeight(for: initialTab, animated: false)
         state.refresh(includeConfig: true)
     }
 
     private func fallbackContentHeight(for tab: SettingsTab) -> CGFloat {
-        let base: CGFloat
         switch tab {
-        case .sensor: base = 758
-        case .buttons: base = 648
-        case .power: base = 616
-        case .device: base = 808
-        case .about: base = 470
+        case .general: return 500
+        case .sensor: return 758
+        case .buttons: return 648
+        case .power: return 500
+        case .device: return 560
+        case .about: return 470
         }
-        return base + ((tab != .about && state.banner != nil) ? 44 : 0)
     }
 
     private func fitSettingsWindowHeight(for tab: SettingsTab, animated: Bool) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self, let window = self.settingsWindow, let contentView = window.contentView else { return }
+        fitGeneration += 1
+        let generation = fitGeneration
+        let applyFit: @MainActor (Bool) -> Void = { [weak self] animate in
+            guard let self, generation == self.fitGeneration,
+                  let window = self.settingsWindow,
+                  let contentView = window.contentView else { return }
             contentView.layoutSubtreeIfNeeded()
 
             var formDocHeight: CGFloat = 0
-            func findFormDoc(_ view: NSView) {
+            var scrollViews: [NSScrollView] = []
+            @MainActor func findFormDoc(_ view: NSView) {
                 if let sv = view as? NSScrollView, let dv = sv.documentView {
+                    scrollViews.append(sv)
                     dv.layoutSubtreeIfNeeded()
                     formDocHeight = max(formDocHeight, dv.frame.height)
                 }
@@ -184,10 +188,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             }
             findFormDoc(contentView)
 
-            let footerHeight: CGFloat = (tab == .about) ? 0 : 52
-            let bannerHeight: CGFloat = (tab != .about && self.state.banner != nil) ? 44 : 0
+            let footerHeight: CGFloat = tab.showsSaveFooter ? 53 : 0
             let measured = formDocHeight > 100
-                ? (ceil(formDocHeight) + footerHeight + bannerHeight + 16)
+                ? (ceil(formDocHeight) + footerHeight + 16)
                 : self.fallbackContentHeight(for: tab)
 
             let chromeHeight = window.frame.height - window.contentLayoutRect.height
@@ -196,6 +199,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
                 maxContentHeight = max(420, screen.visibleFrame.height - chromeHeight - 24)
             } else {
                 maxContentHeight = 820
+            }
+            let overflows = measured > maxContentHeight
+            for sv in scrollViews {
+                sv.hasHorizontalScroller = false
+                sv.horizontalScroller?.isHidden = true
+                sv.hasVerticalScroller = overflows
+                sv.verticalScroller?.isHidden = !overflows
             }
             let targetContentHeight = min(max(420, measured), maxContentHeight)
             let targetWidth = max(700, window.contentLayoutRect.width)
@@ -208,8 +218,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             frame.origin.y -= deltaH
             frame.size.height = targetFrameHeight
             frame.size.width = max(700, frame.size.width)
-            window.setFrame(frame, display: true, animate: animated)
+            window.setFrame(frame, display: true, animate: animate)
         }
+        DispatchQueue.main.async { applyFit(animated) }
+        // Re-measure after SwiftUI commits dynamic banner/tab layout changes.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { applyFit(false) }
     }
 
     private func refreshSettingsChrome() {
@@ -224,12 +237,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
                 }
             }
         }
-        let bannerPresent = state.banner != nil
-        if lastFittedTab != tab.rawValue || lastFittedBannerPresent != bannerPresent {
-            let tabChanged = lastFittedTab != tab.rawValue
+        if lastFittedTab != tab.rawValue {
             lastFittedTab = tab.rawValue
-            lastFittedBannerPresent = bannerPresent
-            fitSettingsWindowHeight(for: tab, animated: tabChanged)
+            fitSettingsWindowHeight(for: tab, animated: true)
         }
     }
 

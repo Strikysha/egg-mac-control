@@ -528,11 +528,19 @@ struct PopoverView: View {
 // MARK: - Settings Window (Native macOS HIG grouped Forms + NSToolbar tabs)
 
 enum SettingsTab: Int, CaseIterable, Identifiable {
-    case sensor = 0, buttons = 1, power = 2, device = 3, about = 4
+    case general = 0, sensor = 1, buttons = 2, power = 3, device = 4, about = 5
     var id: Int { rawValue }
+
+    var showsSaveFooter: Bool {
+        switch self {
+        case .sensor, .buttons, .power, .device: return true
+        case .general, .about: return false
+        }
+    }
 
     var toolbarIdentifier: String {
         switch self {
+        case .general: return "tab.general"
         case .sensor: return "tab.sensor"
         case .buttons: return "tab.buttons"
         case .power: return "tab.power"
@@ -543,6 +551,7 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
 
     var titleKey: String {
         switch self {
+        case .general: return "tab.general"
         case .sensor: return "tab.sensor"
         case .buttons: return "tab.buttons"
         case .power: return "tab.power"
@@ -553,11 +562,53 @@ enum SettingsTab: Int, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
+        case .general: return "gearshape"
         case .sensor: return "scope"
         case .buttons: return "computermouse"
         case .power: return "bolt.fill"
-        case .device: return "gearshape"
+        case .device: return "cpu"
         case .about: return "info.circle"
+        }
+    }
+}
+
+private struct ScrollIndicatorSuppressor: NSViewRepresentable {
+    let tabID: Int
+
+    func makeNSView(context: Context) -> SuppressorView {
+        SuppressorView()
+    }
+
+    func updateNSView(_ nsView: SuppressorView, context: Context) {
+        if nsView.lastTabID != tabID {
+            nsView.lastTabID = tabID
+            nsView.suppressNow()
+        }
+    }
+
+    final class SuppressorView: NSView {
+        var lastTabID: Int = -1
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            suppressNow()
+        }
+
+        func suppressNow() {
+            guard let root = window?.contentView else { return }
+            hideScrollers(in: root)
+        }
+
+        private func hideScrollers(in view: NSView) {
+            if let sv = view as? NSScrollView {
+                if sv.hasVerticalScroller { sv.hasVerticalScroller = false }
+                if sv.hasHorizontalScroller { sv.hasHorizontalScroller = false }
+                if let v = sv.verticalScroller, !v.isHidden { v.isHidden = true }
+                if let h = sv.horizontalScroller, !h.isHidden { h.isHidden = true }
+            }
+            for sub in view.subviews {
+                hideScrollers(in: sub)
+            }
         }
     }
 }
@@ -573,6 +624,8 @@ struct SettingsWindowView: View {
         VStack(spacing: 0) {
             Group {
                 switch selectedTab {
+                case .general:
+                    GeneralSettingsTab(state: state)
                 case .sensor:
                     SensorSettingsTab(state: state)
                 case .buttons:
@@ -586,17 +639,41 @@ struct SettingsWindowView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(ScrollIndicatorSuppressor(tabID: selectedTab.rawValue))
 
-            if selectedTab != .about {
-                if let banner = state.banner {
-                    BannerStrip(banner: banner, language: state.language)
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 10)
-                }
-
+            if selectedTab.showsSaveFooter {
                 Divider()
                 HStack(spacing: 10) {
-                    if state.hasPendingChanges {
+                    if let banner = state.banner {
+                        let text = banner.resolvedText(language: state.language)
+                        let color: Color = {
+                            switch banner.kind {
+                            case .ok: return .green
+                            case .warn: return .orange
+                            case .error: return .red
+                            case .info: return .accentColor
+                            }
+                        }()
+                        let icon: String = {
+                            switch banner.kind {
+                            case .ok: return "checkmark.circle.fill"
+                            case .warn: return "exclamationmark.triangle.fill"
+                            case .error: return "xmark.octagon.fill"
+                            case .info: return "info.circle.fill"
+                            }
+                        }()
+                        HStack(spacing: 6) {
+                            Image(systemName: icon)
+                                .foregroundStyle(color)
+                                .font(.caption)
+                            Text(text)
+                                .font(.caption)
+                                .foregroundStyle(color)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        .help(text)
+                    } else if state.hasPendingChanges {
                         Text(state.t("footer.unsaved"))
                             .font(.caption)
                             .foregroundStyle(.orange)
@@ -621,7 +698,7 @@ struct SettingsWindowView: View {
                     }
 
                     Button(state.t("footer.refresh_mouse")) {
-                        state.refresh(includeConfig: true)
+                        state.refreshFromMouseWithConfirm()
                     }
                     .disabled(state.isBusy || state.isApplying)
 
@@ -640,6 +717,7 @@ struct SettingsWindowView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
+                .frame(height: 52)
             }
         }
         .frame(minWidth: 700)
@@ -901,6 +979,7 @@ private struct SensorSettingsTab: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize)
         } else {
             emptyConfigView(state: state)
@@ -1006,6 +1085,7 @@ private struct ButtonsSettingsTab: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize)
         } else {
             emptyConfigView(state: state)
@@ -1099,31 +1179,9 @@ private struct PowerSettingsTab: View {
                         .disabled(!draft.wrappedValue.deepSleep.enabled)
                     }
                 }
-
-                Section(state.t("power.notify_group")) {
-                    LabeledContent {
-                        Toggle(state.t("power.notify_enable"), isOn: $state.notifyLowBattery)
-                            .toggleStyle(.switch)
-                            .labelsHidden()
-                    } label: {
-                        InfoLabel(state: state, titleKey: "power.notify_enable", infoKey: "help.notify_low")
-                    }
-                    LabeledContent(state.t("power.notify_threshold")) {
-                        HStack(spacing: 10) {
-                            Slider(value: Binding(
-                                get: { Double(state.lowBatteryThreshold) },
-                                set: { state.lowBatteryThreshold = Int(($0 / 5.0).rounded() * 5.0) }
-                            ), in: 10...30)
-                            Text("\(state.lowBatteryThreshold)%")
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                                .frame(minWidth: 58, alignment: .trailing)
-                        }
-                        .disabled(!state.notifyLowBattery)
-                    }
-                }
             }
             .formStyle(.grouped)
+            .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize)
         } else {
             emptyConfigView(state: state)
@@ -1131,43 +1189,12 @@ private struct PowerSettingsTab: View {
     }
 }
 
-private struct DeviceSettingsTab: View {
+private struct GeneralSettingsTab: View {
     @ObservedObject var state: AppState
 
     var body: some View {
         let hasPermission = EndgameHIDReader.hasListenEventPermission()
         Form {
-            Section(state.t("device.info_group")) {
-                LabeledContent(state.t("device.model")) {
-                    Text(state.lastIdentity?.name ?? "—")
-                        .textSelection(.enabled)
-                }
-                LabeledContent(state.t("device.usb_id")) {
-                    Text(state.lastIdentity.map { String(format: "0x%04X:0x%04X", EndgameGearModel.vendorID, $0.usbPID) } ?? "—")
-                        .monospaced()
-                        .textSelection(.enabled)
-                }
-                LabeledContent(state.t("device.mouse_pid")) {
-                    Text(state.lastIdentity.map { String(format: "0x%04X (gen %d)", $0.mousePID, $0.gen) } ?? "—")
-                        .monospaced()
-                        .textSelection(.enabled)
-                }
-                LabeledContent(state.t("device.mouse_fw")) {
-                    Text(state.lastIdentity?.mouseFW ?? "—")
-                        .monospacedDigit()
-                        .textSelection(.enabled)
-                }
-                LabeledContent(state.t("device.dongle_fw")) {
-                    Text(state.lastIdentity?.dongleFW ?? "—")
-                        .monospacedDigit()
-                        .textSelection(.enabled)
-                }
-                LabeledContent(state.t("device.permission")) {
-                    Text(hasPermission ? state.t("perm.granted") : state.t("perm.denied"))
-                        .foregroundStyle(hasPermission ? .green : .red)
-                }
-            }
-
             Section(state.t("device.app_group")) {
                 LabeledContent {
                     Picker(state.t("device.language"), selection: $state.language) {
@@ -1203,6 +1230,79 @@ private struct DeviceSettingsTab: View {
                     .labelsHidden()
                 } label: {
                     InfoLabel(state: state, titleKey: "device.launch_login", infoKey: "help.launch_login")
+                }
+            }
+
+            Section(state.t("power.notify_group")) {
+                LabeledContent {
+                    Toggle(state.t("power.notify_enable"), isOn: $state.notifyLowBattery)
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                } label: {
+                    InfoLabel(state: state, titleKey: "power.notify_enable", infoKey: "help.notify_low")
+                }
+                LabeledContent(state.t("power.notify_threshold")) {
+                    HStack(spacing: 10) {
+                        Slider(value: Binding(
+                            get: { Double(state.lowBatteryThreshold) },
+                            set: { state.lowBatteryThreshold = Int(($0 / 5.0).rounded() * 5.0) }
+                        ), in: 10...30)
+                        Text("\(state.lowBatteryThreshold)%")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 58, alignment: .trailing)
+                    }
+                    .disabled(!state.notifyLowBattery)
+                }
+            }
+
+            Section(state.t("device.permission")) {
+                LabeledContent(state.t("device.permission")) {
+                    HStack(spacing: 10) {
+                        Text(hasPermission ? state.t("perm.granted") : state.t("perm.denied"))
+                            .foregroundStyle(hasPermission ? .green : .red)
+                        Button(state.t("device.open_perm")) {
+                            state.openInputMonitoring()
+                        }
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
+private struct DeviceSettingsTab: View {
+    @ObservedObject var state: AppState
+
+    var body: some View {
+        Form {
+            Section(state.t("device.info_group")) {
+                LabeledContent(state.t("device.model")) {
+                    Text(state.lastIdentity?.name ?? "—")
+                        .textSelection(.enabled)
+                }
+                LabeledContent(state.t("device.usb_id")) {
+                    Text(state.lastIdentity.map { String(format: "0x%04X:0x%04X", EndgameGearModel.vendorID, $0.usbPID) } ?? "—")
+                        .monospaced()
+                        .textSelection(.enabled)
+                }
+                LabeledContent(state.t("device.mouse_pid")) {
+                    Text(state.lastIdentity.map { String(format: "0x%04X (gen %d)", $0.mousePID, $0.gen) } ?? "—")
+                        .monospaced()
+                        .textSelection(.enabled)
+                }
+                LabeledContent(state.t("device.mouse_fw")) {
+                    Text(state.lastIdentity?.mouseFW ?? "—")
+                        .monospacedDigit()
+                        .textSelection(.enabled)
+                }
+                LabeledContent(state.t("device.dongle_fw")) {
+                    Text(state.lastIdentity?.dongleFW ?? "—")
+                        .monospacedDigit()
+                        .textSelection(.enabled)
                 }
             }
 
@@ -1251,27 +1351,21 @@ private struct DeviceSettingsTab: View {
                     InfoLabel(state: state, titleKey: "device.reset_label", infoKey: "help.factory_reset")
                 }
                 LabeledContent {
-                    Button(state.t("device.copy_diag")) {
-                        state.copyDiagnostics()
+                    HStack(spacing: 8) {
+                        Button(state.t("device.copy_diag")) {
+                            state.copyDiagnostics()
+                        }
+                        Button(state.t("device.open_web")) {
+                            state.openWebConfigurator()
+                        }
                     }
                 } label: {
                     InfoLabel(state: state, titleKey: "device.diag_label", infoKey: "help.diag")
                 }
-                LabeledContent {
-                    HStack(spacing: 8) {
-                        Button(state.t("device.open_web")) {
-                            state.openWebConfigurator()
-                        }
-                        Button(state.t("device.open_perm")) {
-                            state.openInputMonitoring()
-                        }
-                    }
-                } label: {
-                    InfoLabel(state: state, titleKey: "device.links_label", infoKey: "help.links")
-                }
             }
         }
         .formStyle(.grouped)
+        .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
     }
 }
@@ -1369,6 +1463,7 @@ private struct AboutSettingsTab: View {
             }
         }
         .formStyle(.grouped)
+        .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
     }
 }
