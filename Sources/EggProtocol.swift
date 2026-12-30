@@ -41,7 +41,8 @@ enum EndgameGearModel {
         0x1969: "Dongle (0x1969)"
     ]
 
-    /// Known 4K wireless family PIDs: (display name, generation, verifiedWrite)
+    /// Known 4K wireless family PIDs + experimental read-only 8K wired PIDs: (display name, generation, verifiedWrite)
+    /// 8K wired models share the 0xFF01 interface and 1024B blob layout, but use 0x11 full-block write (kept read-only for safety).
     static let mousePIDs: [Int: (name: String, gen: Int, verifiedWrite: Bool)] = [
         0x1982: ("XM2w 4k v2", 2, true),
         0x1981: ("XM2w 4k v2", 2, true),
@@ -50,7 +51,12 @@ enum EndgameGearModel {
         0x1968: ("XM2w 4k", 1, true),
         0x1967: ("XM2w 4k (0x1967)", 1, false),
         0x1972: ("OP1w 4k", 1, true),
-        0x1971: ("OP1w 4k (0x1971)", 1, false)
+        0x1971: ("OP1w 4k (0x1971)", 1, false),
+        // Experimental read-only 8K wired family (same 0xFF01 / 1024B read layout)
+        0x1980: ("XM2 8k v2 (read-only)", 2, false),
+        0x1978: ("OP1 8k v2 (read-only)", 2, false),
+        0x1966: ("XM2 8k (read-only)", 1, false),
+        0x1964: ("OP1 8k (read-only)", 1, false)
     ]
 
     static var supportedUSBPIDs: [Int] {

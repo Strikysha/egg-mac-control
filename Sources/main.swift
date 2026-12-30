@@ -343,6 +343,12 @@ private func runSelfTest() -> Int32 {
     } else {
         expect(false, "unknown PID stays read-only")
     }
+    var op18kInfo = info; op18kInfo[18] = 0x64; op18kInfo[19] = 0x19
+    if case .ok(let pid, let name, let gen, let verified, _) = ConfigCodec.parseMouseInfo(op18kInfo) {
+        expect(pid == 0x1964 && name.contains("OP1 8k") && gen == 1 && !verified, "OP1 8k stays read-only")
+    } else {
+        expect(false, "OP1 8k stays read-only")
+    }
 
     // 4. Bulk report extraction (normal + v2 echo)
     var blob = [UInt8](repeating: 0, count: 1024)

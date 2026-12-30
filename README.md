@@ -42,8 +42,12 @@ Native macOS menu bar battery monitor and configurator for **Endgame Gear 4K wir
 | OP1w 4k (v1) | `0x3367:0x1972` | gen 1 | Implemented (untested on hardware) |
 | OP1w 4k v1 (variant) | `0x3367:0x1971` | gen 1 | Read-only (unverified) |
 | Alternate 4K dongle | `0x3367:0x1969` | — | Implemented (untested on hardware) |
+| XM2 8k v2 (wired) | `0x3367:0x1980` | gen 2 | Experimental read-only (`0x11` write disabled) |
+| OP1 8k v2 (wired) | `0x3367:0x1978` | gen 2 | Experimental read-only (`0x11` write disabled) |
+| XM2 8k (wired) | `0x3367:0x1966` | gen 1 | Experimental read-only (`0x11` write disabled) |
+| OP1 8k (wired) | `0x3367:0x1964` | gen 1 | Experimental read-only (`0x11` write disabled) |
 
-**Unsupported (different protocols):** XM2we / OP1we (2020 17-byte EEPROM), wired XM2 8k / OP1 8k (`0x11` store), XM1 / XM1r / OP1 / OP1 RGB.
+**Unsupported (different protocols):** XM2we / OP1we (2020 17-byte EEPROM, `0xFF02`), XM1 / XM1r / OP1 / OP1 RGB (`0xFFA1`).
 
 If you test another 4K model, please open a [Hardware compatibility report](https://github.com/Strikysha/egg-mac-control/issues/new/choose) with `EggControl --probe` output.
 
