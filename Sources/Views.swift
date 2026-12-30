@@ -269,58 +269,65 @@ struct PopoverView: View {
         let primaryRates: [PollingRate] = [.hz1000, .hz2000, .hz4000]
         return VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(state.t("popover.polling"))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text(cfg.polling.label(language: state.language))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                HStack(spacing: 6) {
-                    ForEach(primaryRates) { rate in
-                        let selected = cfg.polling == rate
-                        Button {
-                            state.quickApply { $0.polling = rate }
-                        } label: {
-                            Text(rate.shortLabel)
-                                .font(.caption.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 4)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(selected ? .accentColor : .gray.opacity(0.28))
-                        .foregroundStyle(selected ? .white : .primary)
-                        .controlSize(.small)
-                        .disabled(!state.canWrite || wired)
+                if wired {
+                    HStack {
+                        Text(state.t("popover.polling"))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(state.t("popover.wired_poll_note")) \(cfg.polling.shortLabel)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
-                    if cfg.gen == 2 {
-                        Menu {
-                            ForEach(PollingRate.options(forGen: cfg.gen, wired: false)) { rate in
-                                Button {
-                                    state.quickApply { $0.polling = rate }
-                                } label: {
-                                    HStack {
-                                        Text(rate.label(language: state.language))
-                                        if cfg.polling == rate {
-                                            Image(systemName: "checkmark")
+                } else {
+                    HStack {
+                        Text(state.t("popover.polling"))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(cfg.polling.label(language: state.language))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 6) {
+                        ForEach(primaryRates) { rate in
+                            let selected = cfg.polling == rate
+                            Button {
+                                state.quickApply { $0.polling = rate }
+                            } label: {
+                                Text(rate.shortLabel)
+                                    .font(.caption.weight(.semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 4)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(selected ? .accentColor : .gray.opacity(0.28))
+                            .foregroundStyle(selected ? .white : .primary)
+                            .controlSize(.small)
+                            .disabled(!state.canWrite)
+                        }
+                        if cfg.gen == 2 {
+                            Menu {
+                                ForEach(PollingRate.options(forGen: cfg.gen, wired: false)) { rate in
+                                    Button {
+                                        state.quickApply { $0.polling = rate }
+                                    } label: {
+                                        HStack {
+                                            Text(rate.label(language: state.language))
+                                            if cfg.polling == rate {
+                                                Image(systemName: "checkmark")
+                                            }
                                         }
                                     }
                                 }
+                            } label: {
+                                Image(systemName: "ellipsis")
+                                    .frame(width: 24, height: 22)
                             }
-                        } label: {
-                            Image(systemName: "ellipsis")
-                                .frame(width: 24, height: 22)
+                            .menuStyle(.borderlessButton)
+                            .disabled(!state.canWrite)
                         }
-                        .menuStyle(.borderlessButton)
-                        .disabled(!state.canWrite || wired)
                     }
-                }
-                if wired {
-                    Text(state.t("popover.wired_poll_note"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -562,12 +569,13 @@ struct SettingsWindowView: View {
                     state.applyDraft()
                 }
                 .buttonStyle(.borderedProminent)
+                .tint((state.hasPendingChanges && state.canWrite) ? .accentColor : .gray.opacity(0.4))
                 .disabled(!state.hasPendingChanges || !state.canWrite)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
         }
-        .frame(width: 600, height: 530)
+        .frame(width: 600, height: 575)
     }
 }
 
@@ -985,46 +993,58 @@ private struct DeviceSettingsTab: View {
                 }
 
                 GroupBox(state.t("device.tools_group")) {
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                        Button {
-                            state.exportBackupNow()
-                        } label: {
-                            Text(state.t("device.export_backup"))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                                .frame(maxWidth: .infinity)
-                        }
-                        .disabled(state.liveConfig == nil)
+                    VStack(spacing: 8) {
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                            Button {
+                                state.exportBackupNow()
+                            } label: {
+                                Text(state.t("device.export_backup"))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .disabled(state.liveConfig == nil)
 
-                        Button {
-                            state.openBackupsFolder()
-                        } label: {
-                            Text(state.t("device.open_backups"))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                                .frame(maxWidth: .infinity)
+                            Button {
+                                state.openBackupsFolder()
+                            } label: {
+                                Text(state.t("device.open_backups"))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                    .frame(maxWidth: .infinity)
+                            }
+
+                            Button {
+                                state.copyDiagnostics()
+                            } label: {
+                                Text(state.t("device.copy_diag"))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                    .frame(maxWidth: .infinity)
+                            }
                         }
 
-                        Button {
-                            state.copyDiagnostics()
-                        } label: {
-                            Text(state.t("device.copy_diag"))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                                .frame(maxWidth: .infinity)
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                            Button {
+                                state.openWebConfigurator()
+                            } label: {
+                                Text(state.t("device.open_web"))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                                    .frame(maxWidth: .infinity)
+                            }
+
+                            Button {
+                                state.openInputMonitoring()
+                            } label: {
+                                Text(state.t("device.open_perm"))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                                    .frame(maxWidth: .infinity)
+                            }
                         }
                     }
                     .padding(6)
-                }
-
-                HStack {
-                    Button(state.t("device.open_web")) {
-                        state.openWebConfigurator()
-                    }
-                    Button(state.t("device.open_perm")) {
-                        state.openInputMonitoring()
-                    }
-                    Spacer()
                 }
             }
             .padding(16)
