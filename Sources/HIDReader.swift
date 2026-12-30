@@ -550,8 +550,8 @@ final class EndgameHIDReader: @unchecked Sendable {
             Thread.sleep(forTimeInterval: wired ? 1.2 : 1.6)
             if let raw = getFeatureReport(device, reportID: EndgameGearModel.reportIDCmd, length: EndgameGearModel.reportSizeCmd) {
                 let norm = EndgameGearModel.normalizeReport(raw, expectedReportID: EndgameGearModel.reportIDCmd, expectedSize: EndgameGearModel.reportSizeCmd)
-                if norm.count >= 2, norm[1] != EndgameGearModel.statusOK && norm[1] != EndgameGearModel.statusAsleep {
-                    return ResetOutcome(backupURL: backupURL, outcome: nil, error: .writePowerFailed)
+                if norm.count >= 2, norm[1] != EndgameGearModel.statusOK {
+                    debugLog?(String(format: "factory reset post-read transitional status=0x%02X", norm[1]))
                 }
             }
             return ResetOutcome(backupURL: backupURL, outcome: nil, error: nil)
@@ -579,7 +579,7 @@ final class EndgameHIDReader: @unchecked Sendable {
             if let raw = getFeatureReport(device, reportID: EndgameGearModel.reportIDCmd, length: EndgameGearModel.reportSizeCmd) {
                 let norm = EndgameGearModel.normalizeReport(raw, expectedReportID: EndgameGearModel.reportIDCmd, expectedSize: EndgameGearModel.reportSizeCmd)
                 if norm.count >= 2, norm[1] != EndgameGearModel.statusOK {
-                    return .noResponse
+                    debugLog?(String(format: "pair cmd 0x%02X transitional status=0x%02X", cmd, norm[1]))
                 }
             }
             debugLog?(String(format: "pair cmd 0x%02X sent", cmd))

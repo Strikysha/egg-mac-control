@@ -2,11 +2,11 @@ import Foundation
 
 enum AppLanguage: String, CaseIterable, Identifiable {
     case system
-    case en
-    case ru
     case de
+    case en
     case es
     case fr
+    case ru
     case ja
     case zhHans = "zh-Hans"
 

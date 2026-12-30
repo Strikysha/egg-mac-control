@@ -274,6 +274,12 @@ final class AppState: ObservableObject {
         }
     }
 
+    private func drainPendingRefreshIfIdle() {
+        guard pendingConfigRefresh, !isBusy, !isApplying else { return }
+        pendingConfigRefresh = false
+        refresh(includeConfig: true)
+    }
+
     func refreshFromMouseWithConfirm() {
         guard !isBusy && !isApplying else { return }
         if hasPendingChanges {
@@ -500,6 +506,7 @@ final class AppState: ObservableObject {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isApplying = false
+                self.drainPendingRefreshIfIdle()
                 if let url = res.backupURL { self.lastBackupURL = url }
                 if let err = res.error {
                     self.banner = StatusBanner(kind: .error, key: err.l10nKey)
@@ -530,6 +537,7 @@ final class AppState: ObservableObject {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isApplying = false
+                self.drainPendingRefreshIfIdle()
                 if let err {
                     self.banner = StatusBanner(kind: .error, key: err.l10nKey)
                 } else {
@@ -598,6 +606,7 @@ final class AppState: ObservableObject {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isApplying = false
+                self.drainPendingRefreshIfIdle()
                 self.handleApplyOutcome(outcome)
             }
         }
