@@ -130,6 +130,10 @@ final class AppState: ObservableObject {
     private let reader = EndgameHIDReader()
     private let queue = DispatchQueue(label: "io.github.strikysha.eggcontrol.hid", qos: .utility)
     private var timer: Timer?
+    private var stateEpoch: Int = 0
+    private var pendingConfigRefresh: Bool = false
+    private var sleepObserver: NSObjectProtocol?
+    private var wakeObserver: NSObjectProtocol?
     private var bannerDismissWorkItem: DispatchWorkItem?
     private var notifiedLowForCurrentDrop = false
     private var hasLoadedConfigOnce = false
@@ -213,30 +217,59 @@ final class AppState: ObservableObject {
 
     func start() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        let ws = NSWorkspace.shared.notificationCenter
+        sleepObserver = ws.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                self?.timer?.invalidate()
+                self?.timer = nil
+            }
+        }
+        wakeObserver = ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                Task { @MainActor in
+                    self?.restartTimer()
+                    self?.refresh(includeConfig: true)
+                }
+            }
+        }
         refresh(includeConfig: true)
         restartTimer()
     }
 
     private func restartTimer() {
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: pollInterval, repeats: true) { [weak self] _ in
+        let t = Timer(timeInterval: pollInterval, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                self?.refresh(includeConfig: false)
+                guard let self, !self.isBusy, !self.isApplying else { return }
+                self.refresh(includeConfig: false)
             }
         }
+        t.tolerance = 5
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
     }
 
     func refresh(includeConfig: Bool, discardDraft: Bool = false, showSuccessBanner: Bool = false) {
-        guard !isBusy && !isApplying else { return }
+        if isBusy || isApplying {
+            if includeConfig { pendingConfigRefresh = true }
+            return
+        }
         let wantConfig = includeConfig || !hasLoadedConfigOnce
         isBusy = true
+        let epoch = stateEpoch
         let readerRef = reader
         queue.async { [weak self] in
             let outcome = readerRef.readSnapshot(includeConfig: wantConfig)
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isBusy = false
-                self.handlePollOutcome(outcome, requestedConfig: wantConfig, discardDraft: discardDraft, showSuccessBanner: showSuccessBanner)
+                if epoch == self.stateEpoch {
+                    self.handlePollOutcome(outcome, requestedConfig: wantConfig, discardDraft: discardDraft, showSuccessBanner: showSuccessBanner)
+                }
+                if self.pendingConfigRefresh && !self.isApplying {
+                    self.pendingConfigRefresh = false
+                    self.refresh(includeConfig: true)
+                }
             }
         }
     }
@@ -251,6 +284,7 @@ final class AppState: ObservableObject {
             alert.addButton(withTitle: t("reset.cancel"))
             alert.addButton(withTitle: t("reload.confirm_action"))
             guard alert.runModal() == .alertSecondButtonReturn else { return }
+            guard !isDisconnected && !isPermissionDenied else { return }
             refresh(includeConfig: true, discardDraft: true, showSuccessBanner: true)
         } else {
             refresh(includeConfig: true, discardDraft: false, showSuccessBanner: true)
@@ -386,10 +420,11 @@ final class AppState: ObservableObject {
     }
 
     func importBackupFromDisk() {
-        guard let identity = lastIdentity, let currentDraft = draftConfig else {
+        guard lastIdentity != nil, draftConfig != nil else {
             setBanner(StatusBanner(kind: .warn, key: "banner.load_first"))
             return
         }
+        NSApp.activate(ignoringOtherApps: true)
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.canChooseDirectories = false
@@ -397,7 +432,17 @@ final class AppState: ObservableObject {
         panel.directoryURL = EndgameHIDReader.backupsDirectory
         panel.message = t("device.import_prompt")
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        // Re-read state after modal loop completes.
+        guard let identity = lastIdentity, let currentDraft = draftConfig else {
+            setBanner(StatusBanner(kind: .warn, key: "banner.load_first"))
+            return
+        }
         do {
+            let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
+            if let size = attrs[.size] as? Int64, size > 1_048_576 {
+                banner = StatusBanner(kind: .error, key: "banner.import_failed", suffix: "File too large")
+                return
+            }
             let data = try Data(contentsOf: url)
             let backup = try JSONDecoder().decode(BackupFile.self, from: data)
             let expectedPID = String(format: "0x%04X", identity.mousePID)
@@ -405,8 +450,11 @@ final class AppState: ObservableObject {
                 banner = StatusBanner(kind: .error, key: "banner.import_pid_mismatch", suffix: "(\(backup.mousePID) ≠ \(expectedPID))")
                 return
             }
+            guard backup.config.gen == identity.gen else {
+                banner = StatusBanner(kind: .error, key: "banner.import_pid_mismatch", suffix: "(gen \(backup.config.gen) ≠ \(identity.gen))")
+                return
+            }
             var imported = backup.config
-            imported.gen = identity.gen
             // Preserve current button mappings (0x16 stays locked/read-only); restore filters only.
             var mergedButtons = currentDraft.buttons
             for i in 0..<min(5, min(mergedButtons.count, imported.buttons.count)) {
@@ -443,6 +491,7 @@ final class AppState: ObservableObject {
         second.addButton(withTitle: t("reset.action"))
         guard second.runModal() == .alertSecondButtonReturn else { return }
 
+        stateEpoch += 1
         isApplying = true
         banner = StatusBanner(kind: .info, key: "banner.resetting")
         let readerRef = reader
@@ -473,6 +522,7 @@ final class AppState: ObservableObject {
         alert.addButton(withTitle: t(defaultMode ? "device.pair_default" : "device.pair_dongle"))
         guard alert.runModal() == .alertSecondButtonReturn else { return }
 
+        stateEpoch += 1
         isApplying = true
         let readerRef = reader
         queue.async { [weak self] in
@@ -539,6 +589,7 @@ final class AppState: ObservableObject {
 
     private func apply(baseline: MouseConfig, desired: MouseConfig) {
         guard !isApplying && !isBusy else { return }
+        stateEpoch += 1
         isApplying = true
         banner = StatusBanner(kind: .info, key: "banner.saving")
         let readerRef = reader
@@ -697,11 +748,7 @@ final class AppState: ObservableObject {
                 let rawTag = Self.parseReleaseTag(fromLocation: http.value(forHTTPHeaderField: "Location"))
                     ?? Self.parseReleaseTag(fromLocation: http.url?.absoluteString)
                 guard let tag = rawTag else {
-                    if (200...399).contains(http.statusCode) {
-                        self.updateCheckMessage = self.t("update.up_to_date")
-                    } else {
-                        self.updateCheckMessage = "\(self.t("update.failed")) (HTTP \(http.statusCode))"
-                    }
+                    self.updateCheckMessage = "\(self.t("update.failed")) (HTTP \(http.statusCode))"
                     return
                 }
                 if Self.isNewerVersion(tag, than: self.appVersion) {

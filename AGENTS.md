@@ -9,7 +9,7 @@ Native macOS (Swift, SwiftUI, AppKit, IOKit) menu bar battery monitor and config
 | `Sources/EggProtocol.swift` | Protocol constants, models, presets, backup schema, encoders/decoders, read-back verifier |
 | `Sources/HIDReader.swift` | Thread-safe IOKit HID transport (`UsagePage 0xFF01 / Usage 0x0002` only) |
 | `Sources/AppState.swift` | `@MainActor ObservableObject` state, polling, backup import/export, alerts, manual update check |
-| `Sources/Views.swift` | Popover and 5-tab `NSToolbar` preference window (`Sensor`, `Buttons & Filters`, `Power`, `Device`, `About`) |
+| `Sources/Views.swift` | Popover and 6-tab `NSToolbar` preference window (`General`, `Sensor`, `Buttons & Filters`, `Power`, `Device`, `About`) |
 | `Sources/L10n.swift` | Localization tables (`system`, `en`, `ru`, `de`, `es`, `fr`, `ja`, `zh-Hans`) |
 | `Sources/main.swift` | `AppDelegate`, toolbar delegate, dynamic window height fitting, `--self-test`, `--probe` |
 | `packaging/homebrew/eggcontrol.rb` | Mirror of `Casks/eggcontrol.rb` in `Strikysha/homebrew-tap` |

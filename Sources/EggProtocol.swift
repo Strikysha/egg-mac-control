@@ -566,7 +566,7 @@ enum ConfigCodec {
     static func parseBlob(_ b: [UInt8], gen: Int) -> MouseConfig? {
         guard looksLikeBlob(b) else { return nil }
         let glass = (gen == 2 && b[0x6F] != 0)
-        let lodRaw = Int(b[0x09])
+        let lodRaw = max(0, min(10, Int(b[0x09])))
         let lodMM: Double
         if gen == 1 || glass {
             lodMM = (lodRaw == 1) ? 1.0 : 2.0

@@ -673,13 +673,13 @@ struct SettingsWindowView: View {
                                 .truncationMode(.tail)
                         }
                         .help(text)
-                    } else if state.hasPendingChanges {
-                        Text(state.t("footer.unsaved"))
+                    } else if let id = state.lastIdentity, !id.verifiedWrite {
+                        Text(state.t("footer.read_only"))
                             .font(.caption)
                             .foregroundStyle(.orange)
                             .lineLimit(1)
-                    } else if let id = state.lastIdentity, !id.verifiedWrite {
-                        Text(state.t("footer.read_only"))
+                    } else if state.hasPendingChanges {
+                        Text(state.t("footer.unsaved"))
                             .font(.caption)
                             .foregroundStyle(.orange)
                             .lineLimit(1)
@@ -700,12 +700,11 @@ struct SettingsWindowView: View {
                     Button(state.t("footer.refresh_mouse")) {
                         state.refreshFromMouseWithConfirm()
                     }
-                    .disabled(state.isBusy || state.isApplying)
+                    .disabled(state.isBusy || state.isApplying || state.isDisconnected || state.isPermissionDenied)
 
                     Button(state.t("footer.reset")) {
                         state.resetDraft()
                     }
-                    .keyboardShortcut(.cancelAction)
                     .disabled(!state.hasPendingChanges || state.isApplying)
 
                     Button(state.t("footer.save")) {
@@ -851,6 +850,7 @@ private struct SensorSettingsTab: View {
                                 ))
                                 .toggleStyle(.checkbox)
                                 .labelsHidden()
+                                .accessibilityLabel("CPI \(i + 1) X/Y")
                                 .disabled(!enabled)
                             }
                         }
@@ -1128,7 +1128,7 @@ private struct PowerSettingsTab: View {
                             Button(state.t("preset.drawing")) { state.applyPresetToDraft(.drawing) }
                         }
                         .fixedSize()
-                        .disabled(state.draftConfig == nil)
+                        .disabled(!state.canWrite || state.draftConfig == nil)
                     } label: {
                         InfoLabel(state: state, titleKey: "preset.load_label", infoKey: "help.preset_load")
                     }
@@ -1409,6 +1409,7 @@ private struct AboutSettingsTab: View {
                                 .font(.caption)
                                 .foregroundStyle(state.latestAvailableVersion != nil ? .green : .secondary)
                                 .lineLimit(1)
+                                .help(msg)
                         }
                         if state.latestAvailableVersion != nil {
                             Button(state.t("about.open_releases")) {

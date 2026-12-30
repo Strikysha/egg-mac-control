@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSWindowDelegate {
     private let state = AppState()
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
@@ -132,6 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         window.minSize = NSSize(width: 700, height: 420)
         window.title = state.t(initialTab.titleKey)
         window.toolbarStyle = .preference
+        window.delegate = self
 
         let toolbar = NSToolbar(identifier: "EggControlSettingsToolbar")
         toolbar.delegate = self
@@ -240,6 +241,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         if lastFittedTab != tab.rawValue {
             lastFittedTab = tab.rawValue
             fitSettingsWindowHeight(for: tab, animated: true)
+        }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if (notification.object as? NSWindow) === settingsWindow {
+            lastFittedTab = -1
         }
     }
 

@@ -7,7 +7,7 @@ Native macOS (Swift/SwiftUI, AppKit, IOKit) menu bar battery monitor and configu
 - `Sources/HIDReader.swift`: thread-safe IOKit HID transport (`UsagePage 0xFF01 / Usage 0x0002` only).
 - `Sources/L10n.swift`: zero-dependency localization (`system`, `en`, `ru`, `de`, `es`, `fr`, `ja`, `zh-Hans`).
 - `Sources/AppState.swift`: `@MainActor ObservableObject` managing polling, backups, import/export, notifications, login item, diagnostics, and manual update check.
-- `Sources/Views.swift`: SwiftUI popover and 5-tab `NSToolbar` settings window (`Sensor`, `Buttons & Filters`, `Power`, `Device`, `About`).
+- `Sources/Views.swift`: SwiftUI popover and 6-tab `NSToolbar` settings window (`General`, `Sensor`, `Buttons & Filters`, `Power`, `Device`, `About`).
 - `Sources/main.swift`: `AppDelegate`, `NSPopover` dynamic sizing, window height fitting, `--self-test`, `--probe`.
 
 ## Non-Negotiable Safety Rules

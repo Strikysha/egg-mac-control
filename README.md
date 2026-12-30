@@ -19,7 +19,8 @@ Native macOS menu bar battery monitor and configurator for **Endgame Gear 4K wir
 ## Features
 
 - **Menu bar popover:** live battery percentage, voltage (`V`), color-coded bar, connection badge (`2.4 GHz` / `Wired ⚡` / `Asleep`), mouse & dongle firmware versions, one-click **Polling Rate** (`1K / 2K / 4K / 1K Eco / 125`), **CPI stage** selector (`1–4`), `Motion Sync`, `Glass Mode`, `Angle Snap`, and `Ripple`.
-- **5-tab native macOS Settings window** (`NSToolbar` preference tabs, grouped `Form`s, localized `ⓘ` explanations for every setting):
+- **6-tab native macOS Settings window** (`NSToolbar` preference tabs, grouped `Form`s, localized `ⓘ` explanations for every setting):
+  - **General** — app language, background polling interval, launch at login, low battery notifications, and Input Monitoring access
   - **Sensor:** 1–4 CPI stages (independent X/Y, 10 CPI step on v2 / 50 on v1), polling rate, LOD (`0.7–1.7 mm`, or `1.0 / 2.0 mm` in Glass Mode), Motion Sync, Angle Snapping, Ripple Control, Glass Mode, Force Max Sensor FPS, Sensor Angle Tuning (`-127°…+127°` on v2), Disable LED on Lift-Off (matched to official v1.02 inverted polarity: `0x00` = disabled, `0x01` = enabled).
   - **Buttons & Filters:** view all 8 button mappings, toggle global `Slamclick` / `Multiclick` (or `Motion Jitter` on v1), configure per-button click filters (`0–25 ms`, `GX Safe`, `GX Speed`) for buttons 1–5.
   - **Power:** Quick Profiles (`Office 1000 Hz Eco` / `125 Hz Max Battery` one-click apply, plus `Factory Defaults` / `FPS` / `MOBA` / `Drawing` draft presets), Power Saving timer (`1–120 min` / off), Deep Sleep timer (`1–120 min` / off), low battery macOS notification threshold (`10–30%`).

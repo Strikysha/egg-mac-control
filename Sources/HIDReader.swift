@@ -27,6 +27,7 @@ final class EndgameHIDReader: @unchecked Sendable {
 
     func findCandidates() -> [(device: IOHIDDevice, pid: Int)] {
         let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
+        defer { IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone)) }
         let matches: [[String: Any]] = EndgameGearModel.supportedUSBPIDs.map { pid in
             [
                 kIOHIDVendorIDKey as String: EndgameGearModel.vendorID,
@@ -68,6 +69,7 @@ final class EndgameHIDReader: @unchecked Sendable {
         var lastAsleepIdentity: MouseIdentity?
         var lastAsleepBattery: BatteryReading?
         var lastError: String?
+        var deniedPID: Int?
 
         for (device, usbPID) in candidates {
             let wired = EndgameGearModel.isWired(pid: usbPID)
@@ -76,7 +78,8 @@ final class EndgameHIDReader: @unchecked Sendable {
             let openRC = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))
             if openRC == kIOReturnNotPermitted {
                 debugLog?(String(format: "open failed: kIOReturnNotPermitted (0x%08X)", UInt32(bitPattern: openRC)))
-                return .permissionDenied(usbPID: usbPID)
+                deniedPID = deniedPID ?? usbPID
+                continue
             }
             if openRC != kIOReturnSuccess {
                 let msg = String(format: "Failed to open 0x%04X (IOReturn 0x%08X)", usbPID, UInt32(bitPattern: openRC))
@@ -189,6 +192,9 @@ final class EndgameHIDReader: @unchecked Sendable {
 
         if let id = lastAsleepIdentity {
             return .asleep(identity: id, battery: lastAsleepBattery)
+        }
+        if let pid = deniedPID {
+            return .permissionDenied(usbPID: pid)
         }
         return .error(lastError ?? "No response from device")
     }
@@ -542,7 +548,12 @@ final class EndgameHIDReader: @unchecked Sendable {
                 return ResetOutcome(backupURL: backupURL, outcome: nil, error: .writePowerFailed)
             }
             Thread.sleep(forTimeInterval: wired ? 1.2 : 1.6)
-            _ = getFeatureReport(device, reportID: EndgameGearModel.reportIDCmd, length: EndgameGearModel.reportSizeCmd)
+            if let raw = getFeatureReport(device, reportID: EndgameGearModel.reportIDCmd, length: EndgameGearModel.reportSizeCmd) {
+                let norm = EndgameGearModel.normalizeReport(raw, expectedReportID: EndgameGearModel.reportIDCmd, expectedSize: EndgameGearModel.reportSizeCmd)
+                if norm.count >= 2, norm[1] != EndgameGearModel.statusOK && norm[1] != EndgameGearModel.statusAsleep {
+                    return ResetOutcome(backupURL: backupURL, outcome: nil, error: .writePowerFailed)
+                }
+            }
             return ResetOutcome(backupURL: backupURL, outcome: nil, error: nil)
         }
         return ResetOutcome(backupURL: nil, outcome: nil, error: .openFailed)
@@ -551,9 +562,9 @@ final class EndgameHIDReader: @unchecked Sendable {
     func pairDongle(defaultMode: Bool, debugLog: ((String) -> Void)? = nil) -> ApplyError? {
         lock.lock()
         defer { lock.unlock() }
-        let candidates = findCandidates()
-        guard !candidates.isEmpty else { return .deviceMissing }
-        for (device, _) in candidates {
+        let dongles = findCandidates().filter { !EndgameGearModel.isWired(pid: $0.pid) }
+        guard !dongles.isEmpty else { return .deviceMissing }
+        for (device, _) in dongles {
             let openRC = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))
             if openRC == kIOReturnNotPermitted { return .noPermission }
             if openRC != kIOReturnSuccess { continue }
@@ -565,7 +576,12 @@ final class EndgameHIDReader: @unchecked Sendable {
                 return .noResponse
             }
             Thread.sleep(forTimeInterval: 0.30)
-            _ = getFeatureReport(device, reportID: EndgameGearModel.reportIDCmd, length: EndgameGearModel.reportSizeCmd)
+            if let raw = getFeatureReport(device, reportID: EndgameGearModel.reportIDCmd, length: EndgameGearModel.reportSizeCmd) {
+                let norm = EndgameGearModel.normalizeReport(raw, expectedReportID: EndgameGearModel.reportIDCmd, expectedSize: EndgameGearModel.reportSizeCmd)
+                if norm.count >= 2, norm[1] != EndgameGearModel.statusOK {
+                    return .noResponse
+                }
+            }
             debugLog?(String(format: "pair cmd 0x%02X sent", cmd))
             return nil
         }
@@ -575,9 +591,9 @@ final class EndgameHIDReader: @unchecked Sendable {
     func getPairData(debugLog: ((String) -> Void)? = nil) -> Result<String, ApplyError> {
         lock.lock()
         defer { lock.unlock() }
-        let candidates = findCandidates()
-        guard !candidates.isEmpty else { return .failure(.deviceMissing) }
-        for (device, _) in candidates {
+        let dongles = findCandidates().filter { !EndgameGearModel.isWired(pid: $0.pid) }
+        guard !dongles.isEmpty else { return .failure(.deviceMissing) }
+        for (device, _) in dongles {
             let openRC = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))
             if openRC == kIOReturnNotPermitted { return .failure(.noPermission) }
             if openRC != kIOReturnSuccess { continue }
